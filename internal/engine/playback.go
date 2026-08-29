@@ -189,10 +189,14 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 				return
 			}
 			streamURL = info.URL
-
-			// Trigger background download
-			e.downloadTrack(track)
 		}
+
+		// Trigger background download whenever the track isn't already on
+		// disk, regardless of which source provided the stream URL —
+		// otherwise tracks played from a preloaded/cached URL are never
+		// cached. downloadTrack itself dedupes concurrent and finished
+		// downloads.
+		e.downloadTrack(track)
 
 		e.mu.Lock()
 		e.currentStreamURL = streamURL

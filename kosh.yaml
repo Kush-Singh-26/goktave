@@ -1,0 +1,47 @@
+title: "Goktave"
+description: "A terminal-based music streaming system that plays audio from YouTube Music."
+baseURL: ""
+language: "en"
+
+outputDir: "public"
+contentDir: "content"
+themeDir: ".."
+theme: "kosh-theme-docs"
+cacheDir: ".kosh-cache"
+
+contentPrefix: ""
+itemsPerPage: 15
+shouldCompressImages: false
+
+navbar:
+  home:
+    title: "Goktave"
+    btnLabel: "Docs"
+  section:
+    title: "Goktave"
+    btnLabel: "Home"
+
+menu:
+  - name: "Docs"
+    url: "/docs/getting-started.html"
+  - name: "GitHub"
+    url: "https://github.com/Kush-Singh-26/goktave"
+    target: "_blank"
+
+footerMenu:
+  - name: "GitHub"
+    url: "https://github.com/Kush-Singh-26/goktave"
+    target: "_blank"
+
+docRepoURL: "https://github.com/Kush-Singh-26/goktave/edit/main/content"
+
+features:
+  useRawMarkdown: false
+  generators:
+    isSitemapEnabled: false
+    isRSSEnabled: false
+    isPWAEnabled: false
+    search:
+      isEnabled: true
+    graph:
+      isEnabled: false

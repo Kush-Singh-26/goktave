@@ -1,0 +1,112 @@
+nav:
+  logo:
+    text: "goktave"
+  links:
+    - text: "Features"
+      href: "#features"
+    - text: "Docs"
+      href: "/docs/"
+  cta:
+    text: "Get Started"
+    href: "#install"
+
+hero:
+  enabled: true
+  eyebrow: "Terminal Music Streaming"
+  title: "Stream music from<br><em>your terminal.</em>"
+  buttons:
+    - text: "Install Goktave"
+      href: "#install"
+      variant: "primary"
+    - text: "Read the Docs"
+      href: "/docs/"
+      variant: "secondary"
+  stats:
+    - value: "0"
+      unit: "ms"
+      label: "Startup latency"
+    - value: "Go"
+      label: "Written in"
+    - value: "TUI"
+      label: "Interface"
+  demo:
+    enabled: false
+
+marquee:
+  enabled: true
+  items:
+    - "YouTube Music · Synced Lyrics · FFT Visualizer"
+    - "Playlists · MPRIS2 · Themes"
+    - "yt-dlp · lrclib · Bubble Tea"
+    - "YouTube Music · Synced Lyrics · FFT Visualizer"
+    - "Playlists · MPRIS2 · Themes"
+    - "yt-dlp · lrclib · Bubble Tea"
+
+features:
+  enabled: true
+  tag: "Core capabilities"
+  title: "Everything you need"
+  lead: "A full-featured music streaming client built for the terminal."
+
+showcase:
+  enabled: false
+
+pipeline:
+  enabled: false
+
+perf:
+  enabled: true
+  tag: "Performance"
+  title: "Lean and fast"
+  cards:
+    - value: "0"
+      unit: "ms"
+      label: "Startup time"
+      desc: "Cold start to first frame"
+      delay: 1
+    - value: "<30"
+      unit: "MB"
+      label: "Memory usage"
+      desc: "Typical RSS footprint"
+      delay: 2
+    - value: "0"
+      unit: "kb"
+      label: "Browser dependency"
+      desc: "Pure terminal interface"
+      delay: 3
+    - value: "100"
+      unit: "%"
+      label: "Open source"
+      desc: "MIT License"
+      delay: 4
+
+philosophy:
+  enabled: true
+  quote: "Music should be <em>ambient</em>—present in the background, never demanding a window."
+  attribution: "The Goktave Design Principle"
+
+cta:
+  enabled: true
+  label: "Get started in seconds"
+  title: "Ready to stream from your terminal?"
+  subtitle: "Install Goktave, run it, and start listening to YouTube Music without leaving your terminal."
+  buttons:
+    - text: "Read the documentation"
+      href: "/docs/"
+      variant: "primary"
+    - text: "View on GitHub"
+      href: "https://github.com/Kush-Singh-26/goktave"
+      variant: "secondary"
+  install:
+    enabled: true
+    label: "Install"
+    command: "go install github.com/kush26/goktave/cmd/goktave@latest"
+
+footer:
+  logoName: "goktave · terminal music streaming"
+  links:
+    - text: "Docs"
+      href: "/docs/"
+    - text: "GitHub"
+      href: "https://github.com/Kush-Singh-26/goktave"
+  copyright: "MIT License · Built with Kosh"

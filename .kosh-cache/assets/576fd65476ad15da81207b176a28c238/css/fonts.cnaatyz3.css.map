@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../../../kosh-theme-docs/static/css/fonts.css"],
+  "sourcesContent": ["@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=JetBrains+Mono:wght@300;400;500;600&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap');\n\n:root {\n  --font-body: 'Crimson Pro', 'Georgia', 'Times New Roman', serif;\n  --font-heading: 'Playfair Display', 'Georgia', 'Times New Roman', serif;\n  --font-mono: 'JetBrains Mono', 'Courier New', 'Consolas', monospace;\n\n  /* Aliases for landing page */\n  --mono: var(--font-mono);\n  --serif: var(--font-heading);\n  --prose: var(--font-body);\n}\n"],
+  "mappings": "8NAEA,MACE,aAAa,aAAa,EAAE,SAAS,EAAE,iBAAiB,EAAE,MAC1D,gBAAgB,kBAAkB,EAAE,SAAS,EAAE,iBAAiB,EAAE,MAClE,aAAa,gBAAgB,EAAE,aAAa,EAAE,UAAU,EAAE,UAG1D,QAAQ,IAAI,aACZ,SAAS,IAAI,gBACb,SAAS,IAAI,YACf",
+  "names": []
+}

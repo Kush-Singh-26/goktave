@@ -1,0 +1,119 @@
+<!doctype html><html lang=en><meta charset=UTF-8><meta name=color-scheme content="dark light"><script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else if (savedTheme === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script><meta name=viewport content="width=device-width,initial-scale=1"><meta name=google-site-verification content="Xr0Ov0Imhz_enNxV6fyMfzSrJyICO_V5PZV49w4b2DM"><title>Goktave | Goktave</title><meta name=description content="A terminal-based music streaming system that plays audio from YouTube Music."><link rel=preconnect href=http://localhost:2604><link rel=dns-prefetch href=http://localhost:2604><link rel=canonical href=http://localhost:2604/><link rel=alternate type=application/rss+xml title="Goktave RSS Feed" href=http://localhost:2604/rss.xml><meta name=theme-color content="#262626"><meta property="og:type" content="article"><meta property="og:url" content="http://localhost:2604/"><meta property="og:title" content="Goktave"><meta property="og:description" content="A terminal-based music streaming system that plays audio from YouTube Music."><meta property="og:image" content="http://localhost:2604/static/images/cards/index.23c2f14a5cd29867ace1a419bcff9f09.webp"><meta name=image property="og:image" content="http://localhost:2604/static/images/cards/index.23c2f14a5cd29867ace1a419bcff9f09.webp"><meta http-equiv=Content-Security-Policy content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://github-contributions-api.jogruber.de; object-src 'none'; base-uri 'self'; worker-src 'self'; manifest-src 'self';"><meta name=twitter:card content="summary_large_image"><meta name=twitter:url content="http://localhost:2604/"><meta name=twitter:title content="Goktave"><meta name=twitter:description content="A terminal-based music streaming system that plays audio from YouTube Music."><meta name=twitter:image content="http://localhost:2604/static/images/cards/index.23c2f14a5cd29867ace1a419bcff9f09.webp"><link rel=stylesheet href="http://localhost:2604/static/css/kosh-core.css?v=1780598984354894904"><link rel=stylesheet href="http://localhost:2604/static/css/katex.min.css?v=1780598984354894904"><link rel=stylesheet href=http://localhost:2604/static/css/layout.nenk6ak6.css><link rel=modulepreload href="http://localhost:2604/static/js/kosh-main.js?v=1780598984354894904"><link rel=modulepreload href="http://localhost:2604/static/js/kosh-search.js?v=1780598984354894904"><script>
+        window.siteBaseURL = "http:\/\/localhost:2604";
+        window.buildVersion = "1780598984354894904";
+        window.taxonomyBaseURL = "";
+        window.siteTaxonomies = "{}";
+        window.blogTags = [];
+        window.searchEndpoints = [];
+    </script><script type=application/ld+json>{"@context":"https://schema.org","@type":"WebPage","headline":"Goktave","datePublished":"","description":"A terminal-based music streaming system that plays audio from YouTube Music.","image":"http://localhost:2604/static/images/cards/index.23c2f14a5cd29867ace1a419bcff9f09.webp"}</script><script>window.KOSH_GRAPH_ENABLED=false</script><script>document.documentElement.classList.add('docs-theme');</script><link rel=stylesheet href="http://localhost:2604/static/css/landing.css?v=1780598984354894904"><header><div class=nav-container><a href=/ class=site-title>Goktave</a><nav><div class=desktop-nav><a href=/ class=nav-btn aria-label=Home title=Home>Home
+</a><a href=/docs/getting-started.html aria-label=Docs title=Docs>Docs
+</a><a href=https://github.com/Kush-Singh-26/goktave target=_blank aria-label=GitHub title=GitHub>GitHub
+</a><button id=theme-toggle aria-label="Toggle Theme">
+<svg class="theme-icon-light" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+<svg class="theme-icon-dark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></button></div><button id=search-btn-mobile class="nav-btn mobile-search-btn" aria-label=Search>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+</button>
+<button id=theme-toggle-mobile class=mobile-theme-toggle aria-label="Toggle Theme">
+<svg class="theme-icon-light" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+<svg class="theme-icon-dark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+</button>
+<button id=menu-toggle class=menu-toggle aria-label="Toggle Menu" aria-expanded=false>
+<span class=hamburger-line></span>
+<span class=hamburger-line></span>
+<span class=hamburger-line></span></button></nav></div></header><div id=mobile-menu class=mobile-menu aria-hidden=true><div class=mobile-menu-header><span class=mobile-menu-title>Goktave</span>
+<button id=menu-close class=menu-close aria-label="Close Menu">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div class=mobile-menu-content><a href=/ class=mobile-nav-link>Home
+</a><a href=/docs/getting-started.html class=mobile-nav-link>Docs
+</a><a href=https://github.com/Kush-Singh-26/goktave target=_blank class=mobile-nav-link>GitHub</a></div></div><div id=mobile-menu-backdrop class=mobile-menu-backdrop></div><main><div class=landing-page><nav><div class=nav-inner><a href=/ class=nav-logo><div class=nav-logo-mark><svg viewBox="0 0 16 16" fill="none"><path d="M3 2H8l5 6-5 6H3L8 8 3 2z" fill="var(--accent-primary)"/></svg></div><span class=nav-logo-text>goktave</span></a><ul class=nav-links><li><a href=#features>Features</a></li><li><a href=/docs/>Docs</a></li></ul><button class=nav-theme-toggle title="Toggle theme" aria-label="Toggle theme">
+<svg class="theme-icon-light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+<svg class="theme-icon-dark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+</button>
+<button id=search-btn class=nav-search-btn title="Search (⌘K)" aria-label=Search>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+</button>
+<button class=nav-hamburger title=Menu aria-label="Toggle navigation menu">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+</button>
+<a href=#install class=nav-cta>Get Started</a></div></nav><section class=hero><div class=hero-inner><div><div class="hero-eyebrow fade-up"><div class=hero-eyebrow-line></div><span class="label label-accent">Terminal Music Streaming</span></div><h1 class="hero-title fade-up delay-1">Stream music from<br><em>your terminal.</em></h1><div class="hero-actions fade-up delay-3"><a href=#install class=btn-primary>Install Goktave</a>
+<a href=/docs/ class=btn-secondary>Read the Docs</a></div><div class="hero-meta fade-up delay-4"><div><span class=hero-stat-val>0<span style=font-size:13px;color:var(--amber)>ms</span></span><span class=hero-stat-label>Startup latency</span></div><div><span class=hero-stat-val>Go</span><span class=hero-stat-label>Written in</span></div><div><span class=hero-stat-val>TUI</span><span class=hero-stat-label>Interface</span></div></div></div></div></section><div class=marquee-strip aria-hidden=true><div class=marquee-inner><span class=marquee-item>YouTube Music · Synced Lyrics · FFT Visualizer</span><span class=marquee-item>Playlists · MPRIS2 · Themes</span><span class=marquee-item>yt-dlp · lrclib · Bubble Tea</span><span class=marquee-item>YouTube Music · Synced Lyrics · FFT Visualizer</span><span class=marquee-item>Playlists · MPRIS2 · Themes</span><span class=marquee-item>yt-dlp · lrclib · Bubble Tea</span></div></div><section id=features><div class=section-inner><div class="section-header reveal"><span class=section-tag>Core capabilities</span><h2 class=section-title>Everything you need</h2><p class=section-lead>A full-featured music streaming client built for the terminal.</p></div><div class=features-grid><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div><h3 class=feature-title>YouTube Music Search</h3><p class=feature-body>Search the entire YouTube Music catalog directly from your terminal. Instant results, no browser required.</p><span class=feature-tag>YouTube Music · Instant · Terminal</span></div><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div><h3 class=feature-title>Streaming Playback</h3><p class=feature-body>Stream audio directly via yt-dlp with ffmpeg transcoding. No downloads, no buffering, just music.</p><span class=feature-tag>yt-dlp · ffmpeg · Real-time</span></div><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><h3 class=feature-title>Synced Lyrics</h3><p class=feature-body>Karaoke-style synced lyrics fetched from lrclib.net. Follow along line-by-line as the music plays.</p><span class=feature-tag>lrclib · Karaoke · Synced</span></div><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="18" x2="8" y2="14"/><line x1="11" y1="18" x2="11" y2="10"/><line x1="14" y1="18" x2="14" y2="14"/><line x1="17" y1="18" x2="17" y2="8"/></svg></div><h3 class=feature-title>FFT Visualizer</h3><p class=feature-body>Real-time audio visualization rendered in the terminal. Watch the music come alive with fast Fourier transforms.</p><span class=feature-tag>FFT · Real-time · TUI</span></div><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div><h3 class=feature-title>Playlists & Library</h3><p class=feature-body>Organize your music with playlists, likes, and playback history. Your library, always accessible.</p><span class=feature-tag>Playlists · Likes · History</span></div><div class="feature-card reveal"><div class=feature-icon><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><h3 class=feature-title>MPRIS2 Integration</h3><p class=feature-body>Full Linux desktop integration via MPRIS2. Control playback from your media keys, notification center, or any MPRIS client.</p><span class=feature-tag>MPRIS2 · Linux · Desktop</span></div></div></div></section><section class=perf-section><div class=section-inner><div class="section-header reveal"><span class=section-tag>Performance</span><h2 class=section-title>Lean and fast</h2></div><div class=perf-grid><div class="perf-card reveal reveal-delay-1"><span class=perf-val>0<span>ms</span></span>
+<span class=perf-label>Startup time</span>
+<span class=perf-desc>Cold start to first frame</span></div><div class="perf-card reveal reveal-delay-2"><span class=perf-val>&lt;30<span>MB</span></span>
+<span class=perf-label>Memory usage</span>
+<span class=perf-desc>Typical RSS footprint</span></div><div class="perf-card reveal reveal-delay-3"><span class=perf-val>0<span>kb</span></span>
+<span class=perf-label>Browser dependency</span>
+<span class=perf-desc>Pure terminal interface</span></div><div class="perf-card reveal reveal-delay-4"><span class=perf-val>100<span>%</span></span>
+<span class=perf-label>Open source</span>
+<span class=perf-desc>MIT License</span></div></div></div></section><div class=philosophy><p class="philosophy-quote reveal">Music should be <em>ambient</em>—present in the background, never demanding a window.</p><p class="philosophy-attr reveal">The Goktave Design Principle</p></div><section id=install class=cta-section><div class=cta-inner><p class="label label-accent" style=text-align:center;display:block;margin-bottom:1rem;>Get started in seconds</p><h2 class="cta-title reveal">Ready to stream from your terminal?</h2><p class="cta-sub reveal">Install Goktave, run it, and start listening to YouTube Music without leaving your terminal.</p><div class="cta-actions reveal"><a href=/docs/ class=btn-primary>Read the documentation</a>
+<a href=https://github.com/Kush-Singh-26/goktave class=btn-secondary>View on GitHub</a></div><div class="install-block reveal" onclick=copyInstall(this)><span class=install-label>Install</span>
+<span class=install-cmd id=installCmd>go install github.com/kush26/goktave/cmd/goktave@latest</span>
+<span class=install-copy id=copyBtn>copy</span></div></div></section><footer><div class=footer-inner><div class=footer-brand><div class=footer-logo-mark><svg viewBox="0 0 16 16" fill="none" width="12" height="12"><path d="M3 2H8l5 6-5 6H3L8 8 3 2z" fill="var(--accent-primary)"/></svg></div><span class=footer-name>goktave · terminal music streaming</span></div><ul class=footer-links><li><a href=/docs/>Docs</a></li><li><a href=https://github.com/Kush-Singh-26/goktave>GitHub</a></li></ul><span class=footer-copy>MIT License · Built with Kosh</span></div></footer></div><script defer src="http://localhost:2604/static/js/landing.js?v=1780598984354894904"></script></main><button id=floating-toc-btn class=floating-btn aria-label="Open Table of Contents">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div id=toc-modal class=toc-modal-overlay><div class=toc-modal-content><div class=toc-modal-header><span>Table of Contents</span>
+<button id=toc-modal-close class=toc-modal-close>&#215;</button></div><nav class=toc-modal-nav><ul><li class=toc-level-2><a href=#description-a-terminal-based-music-streaming-system-that-plays-audio-from-youtube-music class=toc-modal-link>title: "Goktave"description: "A terminal-based music streaming system that plays audio from YouTube Music."</a></li></ul></nav></div></div><div id=search-modal class=modal><div class=modal-content><div class=search-header><input id=search-input placeholder="Search content..." autocomplete=off>
+<span class=close-search>&#215;</span></div><div id=search-suggestions class=search-suggestions></div><div id=search-results></div><div class=search-footer><div class=search-help><span><kbd>+</kbd> required</span>
+<span><kbd>-</kbd> exclude</span>
+<span><kbd>"phrase"</kbd> exact</span></div><div class=search-controls><kbd>Esc</kbd> close | <kbd>↑↓</kbd> navigate</div></div></div></div><footer class=colophon><div class=colophon-grid><div class=colophon-left><span class=colophon-title>Goktave</span>
+<span class=colophon-tagline>&copy; 2026</span></div><div class=colophon-center><div class=scholar-seal><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="2" y="2" width="36" height="36" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 10H30M10 20H30M10 30H30M20 10V30" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></div><div class=colophon-right><div class=colophon-social><a href=https://github.com/Kush-Singh-26/goktave target=_blank rel=noopener>GitHub</a></div><div class=colophon-meta><a href=https://github.com/Kush-Singh-26/kosh target=_blank rel=noopener>Built with Kosh</a></div></div></div></footer><button id=back-to-top class=back-to-top aria-label="Back to Top">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+</button>
+<script type=module src="http://localhost:2604/static/js/kosh-main.js?v=1780598984354894904"></script><script type=module src="http://localhost:2604/static/js/kosh-search.js?v=1780598984354894904"></script><script>
+        (function () {
+            const hosts = ["localhost", "127.0.0.1", "0.0.0.0"];
+            if (hosts.includes(window.location.hostname)) {
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.getRegistrations().then(registrations => {
+                        registrations.forEach(registration => {
+                            registration.unregister();
+                            console.log('🚧 Service Worker unregistered');
+                        });
+                    });
+                }
+                if ('caches' in window) {
+                    caches.keys().then(cacheNames => {
+                        cacheNames.forEach(cacheName => {
+                            caches.delete(cacheName);
+                            console.log('🗑️ Cache cleared:', cacheName);
+                        });
+                    });
+                }
+                let reloadTimeout;
+                const source = new EventSource("/events");
+                source.onmessage = function (event) {
+                    if (event.data === "site" || event.data === "root" || event.data === "all" || event.data === "reload") {
+                        console.log("♻️ Change detected: " + event.data + ". Waiting for build to complete...");
+                        if (reloadTimeout) clearTimeout(reloadTimeout);
+                        reloadTimeout = setTimeout(() => {
+                            console.log("🔄 Reloading now...");
+                            window.location.reload(true);
+                        }, 250);
+                    }
+                };
+                source.onerror = function () {
+                    console.debug("🚀 Kosh Live Reload connection lost. Reconnecting...");
+                };
+            } else {
+                if ('serviceWorker' in navigator) {
+                    window.addEventListener('load', () => {
+                        const swPath = 'http:\/\/localhost:2604\/sw.js';
+                        navigator.serviceWorker.register(swPath)
+                            .then(registration => {
+                                console.log('✅ ServiceWorker registration successful with scope: ', registration.scope);
+                            })
+                            .catch(err => {
+                                console.error('❌ ServiceWorker registration failed: ', err);
+                            });
+                    });
+                }
+            }
+        })();
+    </script>
