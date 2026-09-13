@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Kush-Singh-26/goktave/internal/logger"
 )
@@ -17,6 +16,7 @@ import (
 // lrcLibAPIBase is the LrcLib GET endpoint; overridden in tests.
 var lrcLibAPIBase = "https://lrclib.net/api/get"
 
+// LrcLibResponse represents a lyrics response from the LrcLib API.
 type LrcLibResponse struct {
 	ID           int     `json:"id"`
 	Name         string  `json:"name"`
@@ -79,11 +79,9 @@ func cleanTitle(title, artist string) string {
 
 	// Remove artist prefix if it exists in title like "Artist - Title"
 	cleanedArtist := cleanArtist(artist)
-	if strings.Contains(cleaned, " - ") {
-		parts := strings.SplitN(cleaned, " - ", 2)
-		leftClean := strings.TrimSpace(parts[0])
-		if leftClean == cleanedArtist {
-			cleaned = parts[1]
+	if left, right, found := strings.Cut(cleaned, " - "); found {
+		if strings.TrimSpace(left) == cleanedArtist {
+			cleaned = right
 		}
 	}
 
@@ -97,8 +95,7 @@ func (e *DefaultEngine) doLrcLibRequest(ctx context.Context, u string) (string, 
 	}
 	req.Header.Set("User-Agent", "GoKtave/1.0 (https://github.com/Kush-Singh-26/goktave)")
 
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := e.httpClient.Do(req)
 	if err != nil {
 		return "", err
 	}

@@ -5,17 +5,17 @@ import (
 	"strings"
 )
 
-// dig safely traverses a nested map[string]interface{} or []interface{} using a list of keys/indices.
-func dig(v interface{}, keys ...string) interface{} {
+// dig safely traverses a nested map[string]any or []any using a list of keys/indices.
+func dig(v any, keys ...string) any {
 	for _, k := range keys {
 		switch node := v.(type) {
-		case map[string]interface{}:
+		case map[string]any:
 			val, ok := node[k]
 			if !ok {
 				return nil
 			}
 			v = val
-		case []interface{}:
+		case []any:
 			idx, err := strconv.Atoi(k)
 			if err != nil || idx < 0 || idx >= len(node) {
 				return nil
@@ -30,17 +30,17 @@ func dig(v interface{}, keys ...string) interface{} {
 
 // digStr is a wrapper around dig that ensures the final result is a string.
 // It also handles YT Music's "runs" objects automatically.
-func digStr(v interface{}, keys ...string) string {
+func digStr(v any, keys ...string) string {
 	result := dig(v, keys...)
 	if result == nil {
 		return ""
 	}
 	// If it's a map, maybe it's a {"runs": [...]} or {"simpleText": "..."}
-	if m, ok := result.(map[string]interface{}); ok {
+	if m, ok := result.(map[string]any); ok {
 		if simple, ok := m["simpleText"].(string); ok {
 			return simple
 		}
-		if runs, ok := m["runs"].([]interface{}); ok && len(runs) > 0 {
+		if runs, ok := m["runs"].([]any); ok && len(runs) > 0 {
 			fullText := ""
 			for _, r := range runs {
 				if text, ok := dig(r, "text").(string); ok {
@@ -69,7 +69,7 @@ func parseDuration(s string) int {
 		multiplier := 1
 		// reverse calculation: parts[len-1] is seconds, parts[len-2] is minutes, etc.
 		power := len(parts) - 1 - i
-		for p := 0; p < power; p++ {
+		for range power {
 			multiplier *= 60
 		}
 		total += val * multiplier
@@ -77,14 +77,14 @@ func parseDuration(s string) int {
 	return total
 }
 
-func getThumb(v interface{}) string {
+func getThumb(v any) string {
 	paths := [][]string{
 		{"thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"},
 		{"thumbnail", "thumbnails"},
 		{"thumbnails"},
 	}
 	for _, p := range paths {
-		if thumbList, ok := dig(v, p...).([]interface{}); ok && len(thumbList) > 0 {
+		if thumbList, ok := dig(v, p...).([]any); ok && len(thumbList) > 0 {
 			url := digStr(thumbList[len(thumbList)-1], "url")
 			if url != "" {
 				if strings.HasPrefix(url, "//") {

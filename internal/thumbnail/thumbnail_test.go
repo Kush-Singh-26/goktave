@@ -9,8 +9,8 @@ import (
 
 func TestRenderHalfBlocksShape(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
-	for y := 0; y < 64; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 64 {
+		for x := range 64 {
 			img.Set(x, y, color.RGBA{uint8(x * 4), uint8(y * 4), 128, 255})
 		}
 	}
@@ -33,8 +33,8 @@ func TestRenderHalfBlocksShape(t *testing.T) {
 
 func TestRenderHalfBlocksAspect(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 32; x++ {
+	for y := range 32 {
+		for x := range 32 {
 			if x < 16 {
 				img.Set(x, y, color.RGBA{255, 0, 0, 255})
 			} else {

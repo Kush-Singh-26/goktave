@@ -7,10 +7,12 @@ import (
 	oto "github.com/ebitengine/oto/v3"
 )
 
+// Speaker wraps an oto.Context to provide system audio output.
 type Speaker struct {
 	ctx *oto.Context
 }
 
+// NewSpeaker initialises the oto audio context using the given config.
 func NewSpeaker(cfg *config.Config) (*Speaker, error) {
 	otoCtx, ready, err := oto.NewContext(&oto.NewContextOptions{
 		SampleRate:   cfg.SampleRate,

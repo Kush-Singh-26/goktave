@@ -23,8 +23,10 @@ func New(cfg *config.Config) *YtDlpExtractor {
 	}
 }
 
+// Invalidate is a no-op for the yt-dlp extractor (no cache to drop).
 func (e *YtDlpExtractor) Invalidate(_ string) {}
 
+// Extract resolves a playable stream URL for the given video ID using yt-dlp.
 func (e *YtDlpExtractor) Extract(ctx context.Context, videoID string) (*StreamInfo, error) {
 	// Give yt-dlp a strict 15-second deadline to find the URL, but also respect the parent context
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

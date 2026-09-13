@@ -1,8 +1,9 @@
 package engine
 
+// GetLyrics returns the lyrics text for the currently playing track.
 func (e *DefaultEngine) GetLyrics() string {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	if e.currentLyrics == "" {
 		return "No lyrics available for this track."
 	}

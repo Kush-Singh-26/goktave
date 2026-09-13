@@ -24,8 +24,8 @@ func TestParseDuration(t *testing.T) {
 }
 
 func TestDig(t *testing.T) {
-	data := map[string]interface{}{
-		"a": map[string]interface{}{
+	data := map[string]any{
+		"a": map[string]any{
 			"b": "c",
 		},
 	}

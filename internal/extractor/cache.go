@@ -11,6 +11,7 @@ type cacheEntry struct {
 	expiresAt time.Time
 }
 
+// CachedExtractor wraps another Extractor and caches results with a TTL.
 type CachedExtractor struct {
 	underlying Extractor
 	cache      map[string]cacheEntry
@@ -18,6 +19,8 @@ type CachedExtractor struct {
 	ttl        time.Duration
 }
 
+// NewCachedExtractor creates a CachedExtractor that wraps the given Extractor
+// with entries expiring after the specified TTL.
 func NewCachedExtractor(underlying Extractor, ttl time.Duration) *CachedExtractor {
 	return &CachedExtractor{
 		underlying: underlying,
@@ -26,12 +29,15 @@ func NewCachedExtractor(underlying Extractor, ttl time.Duration) *CachedExtracto
 	}
 }
 
+// Invalidate drops the cached stream URL for the given video.
 func (e *CachedExtractor) Invalidate(videoID string) {
 	e.mu.Lock()
 	delete(e.cache, videoID)
 	e.mu.Unlock()
 }
 
+// Extract returns a cached stream URL if available, otherwise delegates to the
+// underlying extractor and caches the result.
 func (e *CachedExtractor) Extract(ctx context.Context, videoID string) (*StreamInfo, error) {
 	e.mu.RLock()
 	entry, ok := e.cache[videoID]

@@ -7,9 +7,10 @@ import (
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
 
+// GetCurrentTrack returns a copy of the track currently being played, or nil.
 func (e *DefaultEngine) GetCurrentTrack() *provider.Track {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	if e.currentTrack == nil {
 		return nil
 	}
@@ -19,18 +20,21 @@ func (e *DefaultEngine) GetCurrentTrack() *provider.Track {
 	return &t
 }
 
+// GetState returns the current playback state of the player.
 func (e *DefaultEngine) GetState() player.State {
 	return e.player.State()
 }
 
+// UpdateMPRIS syncs the MPRIS position with the player's current position.
 func (e *DefaultEngine) UpdateMPRISPosition() {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	if e.mpris != nil {
 		e.mpris.UpdatePosition(e.player.Position())
 	}
 }
 
+// GetPlayPosition returns the current playback position of the active track.
 func (e *DefaultEngine) GetPlayPosition() time.Duration {
 	return e.player.Position()
 }

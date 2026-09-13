@@ -8,6 +8,8 @@ import (
 	"github.com/madelynnblue/go-dsp/fft"
 )
 
+// GetVisualizerBars returns n frequency-amplitude bars resampled from the
+// internal 128-band visualizer.
 func (p *Player) GetVisualizerBars(n int) []float64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -21,7 +23,7 @@ func (p *Player) GetVisualizerBars(n int) []float64 {
 	src := p.visualizerBars
 	srcLen := len(src)
 
-	for i := 0; i < n; i++ {
+	for i := range n {
 		// Linear interpolation or simple mapping
 		srcIdx := float64(i) * float64(srcLen) / float64(n)
 		idx := int(srcIdx)
@@ -84,7 +86,7 @@ func (p *Player) processFFT(samples []float64) {
 	half := len(coeffs) / 2
 	// Use logarithmic binning for a more musical feel (more bins for low/mids)
 	// But for simplicity and TUI clarity, we'll use slightly skewed linear binning
-	for i := 0; i < internalBars; i++ {
+	for i := range internalBars {
 		// Logarithmic mapping of FFT bins to bars
 		start := float64(i) / internalBars
 		end := float64(i+1) / internalBars
@@ -132,7 +134,7 @@ func (p *Player) processFFT(samples []float64) {
 	// Apply Peak Decay (Gravity)
 	// Bars rise instantly but fall smoothly
 	decayFactor := 0.85
-	for i := 0; i < internalBars; i++ {
+	for i := range internalBars {
 		if bars[i] < p.prevBars[i]*decayFactor {
 			bars[i] = p.prevBars[i] * decayFactor
 		}
@@ -140,7 +142,7 @@ func (p *Player) processFFT(samples []float64) {
 
 	// Horizontal Smoothing (Blur) to avoid blockiness
 	smoothed := make([]float64, internalBars)
-	for i := 0; i < internalBars; i++ {
+	for i := range internalBars {
 		val := bars[i]
 		weight := 1.0
 		if i > 0 {
@@ -155,7 +157,7 @@ func (p *Player) processFFT(samples []float64) {
 	}
 	bars = smoothed
 
-	for i := 0; i < internalBars; i++ {
+	for i := range internalBars {
 		if bars[i] < 0.08 { // Noise floor
 			bars[i] = 0
 		}

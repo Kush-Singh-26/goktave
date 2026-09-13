@@ -9,6 +9,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
+// CreatePlaylist creates a new empty playlist with the given name.
 func (db *DB) CreatePlaylist(name string) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketPlaylists)
@@ -26,6 +27,7 @@ func (db *DB) CreatePlaylist(name string) error {
 	})
 }
 
+// DeletePlaylist removes the playlist with the given name.
 func (db *DB) DeletePlaylist(name string) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketPlaylists)
@@ -33,6 +35,7 @@ func (db *DB) DeletePlaylist(name string) error {
 	})
 }
 
+// GetPlaylists returns all playlists stored in the database.
 func (db *DB) GetPlaylists() ([]Playlist, error) {
 	var playlists []Playlist
 	err := db.conn.View(func(tx *bolt.Tx) error {
@@ -48,6 +51,7 @@ func (db *DB) GetPlaylists() ([]Playlist, error) {
 	return playlists, err
 }
 
+// AddTrackToPlaylist adds a track to the named playlist if not already present.
 func (db *DB) AddTrackToPlaylist(playlistName string, videoID string) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketPlaylists)
@@ -74,6 +78,7 @@ func (db *DB) AddTrackToPlaylist(playlistName string, videoID string) error {
 	})
 }
 
+// RemoveTrackFromPlaylist removes a track from the named playlist.
 func (db *DB) RemoveTrackFromPlaylist(playlistName string, videoID string) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketPlaylists)
@@ -100,6 +105,7 @@ func (db *DB) RemoveTrackFromPlaylist(playlistName string, videoID string) error
 	})
 }
 
+// GetPlaylistTracks returns the full track list for the named playlist.
 func (db *DB) GetPlaylistTracks(name string) ([]provider.Track, error) {
 	var tracks []provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {

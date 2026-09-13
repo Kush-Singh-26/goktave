@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -195,7 +197,7 @@ func (m Model) View() tea.View {
 		if queueInnerWidth < 1 {
 			queueInnerWidth = 1
 		}
-		queueContent := m.queue.View(m.engine.GetQueue(), topInnerHeight, queueInnerWidth, m.engine.IsLiked)
+		queueContent := m.queue.View(m.engine.GetQueue(), topInnerHeight, queueInnerWidth, m.engine.IsLiked, m.engine.GetRecommendationReason)
 		queueContent = lipgloss.Place(queueInnerWidth, topInnerHeight, lipgloss.Left, lipgloss.Top, queueContent)
 		queuePane := queueStyle.Render(queueContent)
 
@@ -264,7 +266,7 @@ func (m Model) View() tea.View {
 		if queueInnerWidth < 1 {
 			queueInnerWidth = 1
 		}
-		queueContent := m.queue.View(m.engine.GetQueue(), topInnerHeight, queueInnerWidth, m.engine.IsLiked)
+		queueContent := m.queue.View(m.engine.GetQueue(), topInnerHeight, queueInnerWidth, m.engine.IsLiked, m.engine.GetRecommendationReason)
 		queueContent = lipgloss.Place(queueInnerWidth, topInnerHeight, lipgloss.Left, lipgloss.Top, queueContent)
 		queuePane := queueStyle.Render(queueContent)
 
@@ -380,10 +382,7 @@ func (m Model) headerSuggestLines(suggestWidth int) []string {
 		}
 	} else if len(m.downloadProgress) > 0 {
 		suggestLines = append(suggestLines, StyleTitle.Render("Active Downloads:"))
-		keys := make([]string, 0, len(m.downloadProgress))
-		for k := range m.downloadProgress {
-			keys = append(keys, k)
-		}
+		keys := slices.Collect(maps.Keys(m.downloadProgress))
 		// Show up to 4 downloads
 		for i := 0; i < 4 && i < len(keys); i++ {
 			title := keys[i]
@@ -465,7 +464,7 @@ func (m Model) buildTabRow(width int) string {
 // spectrum gradient.
 func gradientLine(width int) string {
 	var b strings.Builder
-	for i := 0; i < width; i++ {
+	for i := range width {
 		c := GetGradientColor(float64(i) / float64(max(1, width-1)))
 		b.WriteString(lipgloss.NewStyle().Foreground(c).Render("─"))
 	}
@@ -835,5 +834,47 @@ func (m Model) renderOverlays(fullView string) string {
 		fullView = m.placeOverlay(fullView, selectorView)
 	}
 
+	if m.showDebugOverlay {
+		fullView = m.placeOverlay(fullView, m.renderDebugOverlay())
+	}
+
 	return fullView
+}
+
+func (m Model) renderDebugOverlay() string {
+	var lines []string
+	lines = append(lines, StyleTitle.Render("Debug Info"))
+	lines = append(lines, "")
+
+	// Current track stats
+	if track := m.engine.GetCurrentTrack(); track != nil {
+		lines = append(lines, StyleMeta.Render("Track: "+track.Title))
+		lines = append(lines, StyleMeta.Render("Artist: "+track.Artist))
+		lines = append(lines, StyleMeta.Render("ID: "+track.VideoID))
+		lines = append(lines, "")
+
+		if stats, err := m.engine.GetTrackStats(track.VideoID); err == nil {
+			lines = append(lines, StyleMeta.Render("Plays: "+fmt.Sprintf("%d", stats.PlayCount)))
+			lines = append(lines, StyleMeta.Render("Completed: "+fmt.Sprintf("%d", stats.CompletionCount)))
+			lines = append(lines, StyleMeta.Render("Skipped: "+fmt.Sprintf("%d", stats.SkipCount)))
+			lines = append(lines, StyleMeta.Render("Avg completion: "+fmt.Sprintf("%.0f%%", stats.AvgCompletion*100)))
+			lines = append(lines, StyleMeta.Render("Total played: "+fmt.Sprintf("%ds", stats.TotalPlayedSecs)))
+		}
+		lines = append(lines, "")
+
+		// Recommendation reason
+		if reason := m.engine.GetRecommendationReason(track.VideoID); reason != "" {
+			lines = append(lines, StyleMeta.Render("Why recommended: "+reason))
+		}
+	}
+
+	// Mode
+	lines = append(lines, StyleMeta.Render("Mode: "+m.engine.GetConfig().RecommendationMode))
+
+	content := strings.Join(lines, "\n")
+	return lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(Accent).
+		Padding(1, 2).
+		Render(content)
 }

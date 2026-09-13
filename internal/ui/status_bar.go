@@ -95,7 +95,7 @@ func (b StatusBar) PlaybarView(currentTrack *provider.Track, state player.State,
 	}
 	
 	if fullCells > 0 {
-		for i := 0; i < fullCells-1; i++ {
+		for i := range fullCells - 1 {
 			cellPct := float64(i) / float64(progWidth)
 			c := GetGradientColor(cellPct)
 			prog += lipgloss.NewStyle().Foreground(c).Render("━")
@@ -135,7 +135,7 @@ func (b StatusBar) VisualizerView(bars []float64, width int, height int) string 
 
 	symBars := make([]float64, width)
 	center := width / 2
-	for i := 0; i < center; i++ {
+	for i := range center {
 		idx := int(float64(center-i-1) / float64(center) * float64(len(bars)))
 		if idx >= len(bars) {
 			idx = len(bars) - 1
@@ -148,7 +148,7 @@ func (b StatusBar) VisualizerView(bars []float64, width int, height int) string 
 	}
 
 	// Update visualizer peaks and apply falling decay
-	for i := 0; i < width; i++ {
+	for i := range width {
 		val := 0.0
 		if i < len(symBars) {
 			val = symBars[i]
@@ -164,7 +164,7 @@ func (b StatusBar) VisualizerView(bars []float64, width int, height int) string 
 	}
 
 	lines := make([]string, height)
-	for h := 0; h < height; h++ {
+	for h := range height {
 		line := ""
 		threshold := float64(height-h-1) / float64(height)
 		nextThreshold := float64(height-h) / float64(height)

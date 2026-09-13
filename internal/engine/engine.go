@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
 
+// Engine defines the high-level API exposed to the TUI layer.
 type Engine interface {
 	Search(ctx context.Context, query string) ([]provider.Track, error)
 	GetSuggestions(ctx context.Context, input string) ([]string, error)
@@ -41,6 +43,7 @@ type Engine interface {
 	ClearQueue()
 	MoveInQueue(fromIndex, toIndex int)
 	Shuffle()
+	SmartShuffle()
 	SetMPRIS(m *mpris.Manager)
 	UpdateMPRISPosition()
 	PlayFromQueue(index int) error
@@ -63,6 +66,9 @@ type Engine interface {
 	GetConfig() *config.Config
 	SaveConfig() error
 	GetCacheSize() int64
+	SetRecommendationMode(mode string)
+	GetRecommendationReason(videoID string) string
+	GetTrackStats(videoID string) (*db.TrackStats, error)
 
 	// PollStatus returns the most recent transient status event (e.g. a
 	// playback failure) if one has occurred since the last poll.
@@ -77,25 +83,28 @@ type StatusEvent struct {
 	IsError bool
 }
 
+// DefaultEngine is the production Engine implementation that wires together the
+// provider, extractor, player, and database.
 type DefaultEngine struct {
-	mu sync.Mutex
+	mu sync.RWMutex
 
-	cfg       *config.Config
-	provider  provider.Provider
-	extractor extractor.Extractor
-	player    player.AudioPlayer
-	mpris     *mpris.Manager
-	db        *db.DB
+	cfg         *config.Config
+	provider    provider.Provider
+	recommender Recommender
+	extractor   extractor.Extractor
+	player      player.AudioPlayer
+	mpris       *mpris.Manager
+	db          *db.DB
 
 	preloadID    string
 	preloadURL   string
 	isPreloading bool
 
 	queue             []provider.Track
-	history           []provider.Track
 	currentTrack      *provider.Track
 	currentStreamURL  string
 	currentTrackStart time.Time
+	currentTrackDone  bool
 	currentLyrics     string
 	lyricsBrowseID    string
 	cancel            context.CancelFunc
@@ -103,18 +112,27 @@ type DefaultEngine struct {
 
 	downloads map[string]float64
 
+	httpClient *http.Client
+
+	consecutiveProviderFails int
+	circuitOpenUntil         time.Time
+
 	statusMsg     string
 	statusIsError bool
 }
 
+// New creates a new DefaultEngine with the given dependencies and restores
+// persisted queue and playback state.
 func New(cfg *config.Config, prov provider.Provider, ext extractor.Extractor, pl player.AudioPlayer, database *db.DB) *DefaultEngine {
 	e := &DefaultEngine{
-		cfg:       cfg,
-		provider:  prov,
-		extractor: ext,
-		player:    pl,
-		db:        database,
-		downloads: make(map[string]float64),
+		cfg:         cfg,
+		provider:    prov,
+		recommender: newProviderRecommender(database, prov, cfg.ScoringWeights),
+		extractor:   ext,
+		player:      pl,
+		db:          database,
+		downloads:   make(map[string]float64),
+		httpClient:  &http.Client{Timeout: 3 * time.Second},
 	}
 	e.loadQueue()
 	e.loadState()
@@ -128,6 +146,8 @@ func (e *DefaultEngine) setStatus(msg string, isError bool) {
 	e.mu.Unlock()
 }
 
+// PollStatus returns the most recent transient status event (e.g. a
+// playback failure) if one has occurred since the last poll.
 func (e *DefaultEngine) PollStatus() (StatusEvent, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

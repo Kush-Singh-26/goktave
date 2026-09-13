@@ -113,8 +113,8 @@ func renderHalfBlocks(img image.Image, cols, rows int) string {
 	ph := rows * 2 // pixel rows: two per cell
 
 	var out bytes.Buffer
-	for y := 0; y < rows; y++ {
-		for x := 0; x < cols; x++ {
+	for y := range rows {
+		for x := range cols {
 			tr, tg, tb := sampleBilinear(img, b, iw, ih, pw, ph, x*2+1, y*2+1)
 			br_, bg_, bb_ := sampleBilinear(img, b, iw, ih, pw, ph, x*2+1, y*2+2)
 			out.WriteString(lipgloss.NewStyle().

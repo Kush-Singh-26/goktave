@@ -36,6 +36,8 @@ type KeyMap struct {
 	SeekForward     key.Binding
 	SeekBackward    key.Binding
 	Shuffle         key.Binding
+	RecMode         key.Binding
+	DebugOverlay    key.Binding
 }
 
 func (k KeyMap) ShortHelp() []key.Binding {
@@ -46,7 +48,7 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Up, k.Down, k.Play, k.Prev, k.Next, k.SeekBackward, k.SeekForward, k.Pause, k.Like},
 		{k.Search, k.Queue, k.Tab1, k.Tab2, k.Tab3, k.Tab4, k.Tab5, k.Tab6, k.Tab7},
-		{k.Add, k.MoveUp, k.MoveDown, k.Remove, k.Clear, k.Shuffle, k.Download},
+		{k.Add, k.MoveUp, k.MoveDown, k.Remove, k.Clear, k.Shuffle, k.RecMode, k.DebugOverlay, k.Download},
 		{k.CreatePlaylist, k.AddToPlaylist, k.DeletePlaylist, k.PlayPlaylist, k.VolumeDown, k.VolumeUp, k.Help, k.Quit},
 	}
 }
@@ -182,6 +184,14 @@ var Keys = KeyMap{
 	),
 	Shuffle: key.NewBinding(
 		key.WithKeys("S"),
-		key.WithHelp("S", "shuffle queue"),
+		key.WithHelp("S", "smart shuffle queue"),
+	),
+	RecMode: key.NewBinding(
+		key.WithKeys("M"),
+		key.WithHelp("M", "cycle recommendation mode"),
+	),
+	DebugOverlay: key.NewBinding(
+		key.WithKeys("~"),
+		key.WithHelp("~", "toggle debug overlay"),
 	),
 }

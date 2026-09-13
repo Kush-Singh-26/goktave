@@ -7,12 +7,13 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-func (db *DB) SaveConfig(cfg interface{}) error {
+// SaveConfig persists an arbitrary config value under the "config" key.
+func (db *DB) SaveConfig(cfg any) error {
 	return db.SaveState("config", cfg)
 }
 
-// State operations
-func (db *DB) SaveState(key string, value interface{}) error {
+// SaveState persists an arbitrary value under the given key.
+func (db *DB) SaveState(key string, value any) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketState)
 		data, err := json.Marshal(value)
@@ -23,7 +24,8 @@ func (db *DB) SaveState(key string, value interface{}) error {
 	})
 }
 
-func (db *DB) GetState(key string, v interface{}) error {
+// GetState retrieves a previously saved value by key and unmarshals it into v.
+func (db *DB) GetState(key string, v any) error {
 	return db.conn.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketState)
 		data := b.Get([]byte(key))

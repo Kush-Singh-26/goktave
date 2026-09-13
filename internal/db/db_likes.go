@@ -8,6 +8,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
+// ToggleLike flips the like status for a track and returns the new state.
 func (db *DB) ToggleLike(videoID string) (bool, error) {
 	var liked bool
 	err := db.conn.Update(func(tx *bolt.Tx) error {
@@ -22,6 +23,7 @@ func (db *DB) ToggleLike(videoID string) (bool, error) {
 	return liked, err
 }
 
+// IsLiked reports whether the given track has been liked by the user.
 func (db *DB) IsLiked(videoID string) bool {
 	var liked bool
 	_ = db.conn.View(func(tx *bolt.Tx) error {
@@ -32,6 +34,7 @@ func (db *DB) IsLiked(videoID string) bool {
 	return liked
 }
 
+// GetLikedTracks returns all tracks the user has liked.
 func (db *DB) GetLikedTracks() ([]provider.Track, error) {
 	var tracks []provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {

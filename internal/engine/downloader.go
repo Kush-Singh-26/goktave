@@ -3,13 +3,14 @@ package engine
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +28,9 @@ func (e *DefaultEngine) downloadTrack(track provider.Track) {
 	if _, err := os.Stat(destPath); err == nil {
 		if track.LocalPath == "" {
 			track.LocalPath = destPath
-			_ = e.db.SaveTrack(track)
+			if err := e.db.SaveTrack(track); err != nil {
+				logger.L.Warn("failed to save track local path", "err", err)
+			}
 		}
 		// Update in-memory state
 		e.mu.Lock()
@@ -55,7 +58,7 @@ func (e *DefaultEngine) downloadTrack(track provider.Track) {
 	e.mu.Unlock()
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.DownloadTimeout)
 		defer cancel()
 
 		tmpPath := destPath + ".tmp"
@@ -128,7 +131,7 @@ func (e *DefaultEngine) downloadTrack(track provider.Track) {
 			lyricsText, err := e.fetchLrcLibLyrics(lrcCtx, track.Title, track.Artist, track.Duration)
 			if (err != nil || lyricsText == "") && e.provider != nil {
 				logger.L.Debug("LrcLib background fetch failed, trying YTM fallback", "err", err)
-				if _, browseID, nextErr := e.provider.GetUpNext(track.VideoID); nextErr == nil && browseID != "" {
+				if _, browseID, nextErr := e.provider.GetUpNext(lrcCtx, track.VideoID); nextErr == nil && browseID != "" {
 					if ytmLyrics, ytmErr := e.provider.GetLyrics(lrcCtx, browseID); ytmErr == nil && ytmLyrics != "" {
 						lyricsText = ytmLyrics
 					}
@@ -177,8 +180,8 @@ func (e *DefaultEngine) pruneCache() {
 	}
 
 	// Sort by last played (oldest first)
-	sort.Slice(tracks, func(i, j int) bool {
-		return tracks[i].LastPlayed < tracks[j].LastPlayed
+	slices.SortFunc(tracks, func(a, b provider.Track) int {
+		return cmp.Compare(a.LastPlayed, b.LastPlayed)
 	})
 
 	maxSizeBytes := int64(e.cfg.MaxCacheSizeGB * 1024 * 1024 * 1024)
@@ -226,9 +229,10 @@ func (e *DefaultEngine) getCacheSize() int64 {
 	return size
 }
 
+// GetActiveDownloads returns a snapshot of in-progress downloads and their progress (0.0–1.0).
 func (e *DefaultEngine) GetActiveDownloads() map[string]float64 {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 
 	// Return a copy to avoid race conditions
 	copy := make(map[string]float64)
@@ -238,6 +242,7 @@ func (e *DefaultEngine) GetActiveDownloads() map[string]float64 {
 	return copy
 }
 
+// DownloadTrack queues the given track for background download to local cache.
 func (e *DefaultEngine) DownloadTrack(track provider.Track) {
 	e.downloadTrack(track)
 }

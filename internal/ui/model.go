@@ -90,6 +90,7 @@ type Model struct {
 	trackToAddToPlaylist  *provider.Track
 
 	downloadProgress map[string]float64
+	lastDownloadCount int
 
 	vinylFrame int
 
@@ -103,6 +104,8 @@ type Model struct {
 	seekTarget   time.Duration
 	seekDeadline time.Time
 	seekPending  bool
+
+	showDebugOverlay bool
 }
 
 func NewModel(e engine.Engine) Model {

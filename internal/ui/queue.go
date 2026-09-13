@@ -30,7 +30,7 @@ func (q *QueueView) SyncScroll(visibleHeight int) {
 	}
 }
 
-func (q *QueueView) View(queue []provider.Track, visibleHeight int, width int, isLiked func(string) bool) string {
+func (q *QueueView) View(queue []provider.Track, visibleHeight int, width int, isLiked func(string) bool, reasonFunc func(string) string) string {
 	if len(queue) == 0 {
 		return StyleMeta.Render("Queue is empty")
 	}
@@ -76,6 +76,13 @@ func (q *QueueView) View(queue []provider.Track, visibleHeight int, width int, i
 		
 		// Content with index
 		content := fmt.Sprintf("%d. %s - %s", i+1, title, StyleMeta.Render(artist)) + badgeStr
+
+		// Show recommendation reason for focused track
+		if i == q.Cursor && reasonFunc != nil {
+			if reason := reasonFunc(t.VideoID); reason != "" {
+				content += " " + StyleMeta.Render("("+reason+")")
+			}
+		}
 
 		rowStyle := lipgloss.NewStyle().
 			Width(rowWidth).

@@ -9,6 +9,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
+// SaveTrack upserts a track's metadata in the database.
 func (db *DB) SaveTrack(track provider.Track) error {
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketTracks)
@@ -20,6 +21,7 @@ func (db *DB) SaveTrack(track provider.Track) error {
 	})
 }
 
+// GetTrack retrieves a track by its video ID from the database.
 func (db *DB) GetTrack(videoID string) (*provider.Track, error) {
 	var track provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {
@@ -36,6 +38,7 @@ func (db *DB) GetTrack(videoID string) (*provider.Track, error) {
 	return &track, nil
 }
 
+// GetDownloadedTracks returns all tracks that have a local file on disk.
 func (db *DB) GetDownloadedTracks() ([]provider.Track, error) {
 	var tracks []provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {
@@ -56,6 +59,8 @@ func (db *DB) GetDownloadedTracks() ([]provider.Track, error) {
 	return tracks, err
 }
 
+// GetTracksByLastPlayed returns all tracks that have a local path, regardless
+// of whether the file still exists.
 func (db *DB) GetTracksByLastPlayed() ([]provider.Track, error) {
 	var tracks []provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {

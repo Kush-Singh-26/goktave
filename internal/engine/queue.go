@@ -1,11 +1,15 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"math/rand"
 	"os"
 	"time"
 
+	"github.com/Kush-Singh-26/goktave/internal/db"
 	"github.com/Kush-Singh-26/goktave/internal/logger"
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
@@ -44,6 +48,7 @@ func (e *DefaultEngine) loadQueue() {
 	e.queue = q
 }
 
+// Queue appends the given track to the end of the playback queue.
 func (e *DefaultEngine) Queue(track provider.Track) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -56,29 +61,71 @@ func (e *DefaultEngine) queueLocked(track provider.Track) {
 	e.saveQueue()
 }
 
+// Next skips to the next track in the queue, fetching radio if empty.
 func (e *DefaultEngine) Next() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.nextLocked()
+	return e.nextLocked(db.PlaybackEndManualSkip)
 }
 
-func (e *DefaultEngine) nextLocked() error {
+func (e *DefaultEngine) nextWithEndReason(endReason string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.nextLocked(endReason)
+}
+
+func (e *DefaultEngine) nextLocked(endReason string) error {
 	if len(e.queue) == 0 {
 		track := e.currentTrack
 		if track != nil {
-			logger.L.Info("Queue empty, fetching radio for", "title", track.Title)
-			// Unlock briefly for network call if we want, but provider calls are usually fine
-			// Actually, GetUpNext is a network call, we should NOT hold the lock.
-			e.mu.Unlock()
-			results, _, err := e.provider.GetUpNext(track.VideoID)
-			e.mu.Lock()
+			// Check circuit breaker before calling provider
+			if e.isCircuitOpen() {
+				logger.L.Info("Provider circuit breaker is open, skipping recommendation fetch")
+				e.statusMsg = "Provider temporarily unavailable (circuit breaker)"
+				e.statusIsError = true
+				return nil
+			}
 
-			if err == nil && len(results) > 1 {
-				for i := 1; i < 21 && i < len(results); i++ {
-					e.queue = append(e.queue, results[i])
+			logger.L.Info("Queue empty, fetching radio for", "title", track.Title)
+			seed := *track
+
+			var results []provider.Track
+			var err error
+			for attempt := range e.cfg.RetryAttempts {
+				e.mu.Unlock()
+				results, err = e.recommender.NextTracks(context.Background(), seed, nil, 20)
+				e.mu.Lock()
+
+				if err == nil || !isRetryableError(err) || attempt == e.cfg.RetryAttempts-1 {
+					break
 				}
+				delay := time.Duration(1<<attempt) * time.Second
+				logger.L.Warn("Retrying recommendation fetch", "attempt", attempt+1, "delay", delay, "err", err)
+				timer := time.NewTimer(delay)
+				e.mu.Unlock()
+				<-timer.C
+				e.mu.Lock()
+			}
+
+			if err != nil {
+				e.recordProviderFailure()
+				logger.L.Error("Failed to fetch recommendations", "err", err)
+				e.statusMsg = fmt.Sprintf("Could not fetch recommendations for %s", track.Title)
+				e.statusIsError = true
+				return nil
+			}
+
+			e.recordProviderSuccess()
+
+			if len(results) == 0 {
+				e.statusMsg = "No recommendations available"
+				e.statusIsError = true
+				return nil
+			}
+			if e.currentTrack != nil && e.currentTrack.VideoID == seed.VideoID {
+				e.queue = append(e.queue, results...)
 				e.saveQueue()
-				return e.nextLocked()
+				return e.nextLocked(endReason)
 			}
 		}
 		return nil
@@ -88,12 +135,39 @@ func (e *DefaultEngine) nextLocked() error {
 	e.queue = e.queue[1:]
 	e.saveQueue()
 
-	return e.playLocked(next, true)
+	return e.playLockedAfterEnd(next, true, endReason)
 }
 
+func isRetryableError(err error) bool {
+	return errors.Is(err, provider.ErrRateLimited)
+}
+
+// isCircuitOpen returns true if the provider circuit breaker is tripped.
+func (e *DefaultEngine) isCircuitOpen() bool {
+	return e.consecutiveProviderFails >= e.cfg.CircuitBreakerThreshold && time.Now().Before(e.circuitOpenUntil)
+}
+
+// recordProviderSuccess resets the circuit breaker on a successful provider call.
+func (e *DefaultEngine) recordProviderSuccess() {
+	e.consecutiveProviderFails = 0
+}
+
+// recordProviderFailure increments the failure count and opens the circuit
+// if the threshold is exceeded.
+func (e *DefaultEngine) recordProviderFailure() {
+	e.consecutiveProviderFails++
+	if e.consecutiveProviderFails >= e.cfg.CircuitBreakerThreshold {
+		e.circuitOpenUntil = time.Now().Add(e.cfg.CircuitBreakerWindow)
+		logger.L.Warn("provider circuit breaker opened",
+			"consecutive_fails", e.consecutiveProviderFails,
+			"retry_after", e.circuitOpenUntil)
+	}
+}
+
+// GetQueue returns a snapshot copy of the current playback queue.
 func (e *DefaultEngine) GetQueue() []provider.Track {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	// Return a copy: the UI iterates this lock-free while engine
 	// goroutines may append/re-slice the underlying slice.
 	q := make([]provider.Track, len(e.queue))
@@ -101,6 +175,7 @@ func (e *DefaultEngine) GetQueue() []provider.Track {
 	return q
 }
 
+// RemoveFromQueue removes the track at the given index from the queue.
 func (e *DefaultEngine) RemoveFromQueue(index int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -111,6 +186,7 @@ func (e *DefaultEngine) RemoveFromQueue(index int) {
 	e.saveQueue()
 }
 
+// ClearQueue empties the entire playback queue.
 func (e *DefaultEngine) ClearQueue() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -118,6 +194,7 @@ func (e *DefaultEngine) ClearQueue() {
 	e.saveQueue()
 }
 
+// PlayFromQueue removes the track at the given index and plays it immediately.
 func (e *DefaultEngine) PlayFromQueue(index int) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -131,6 +208,7 @@ func (e *DefaultEngine) PlayFromQueue(index int) error {
 	return e.playLocked(track, true)
 }
 
+// MoveInQueue moves a track from one index to another within the queue.
 func (e *DefaultEngine) MoveInQueue(from, to int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -149,6 +227,7 @@ func (e *DefaultEngine) MoveInQueue(from, to int) {
 	e.saveQueue()
 }
 
+// Shuffle randomly reorders all tracks in the queue.
 func (e *DefaultEngine) Shuffle() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -157,9 +236,83 @@ func (e *DefaultEngine) Shuffle() {
 		return
 	}
 
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-	r.Shuffle(len(e.queue), func(i, j int) {
+	rand.Shuffle(len(e.queue), func(i, j int) {
 		e.queue[i], e.queue[j] = e.queue[j], e.queue[i]
 	})
 	e.saveQueue()
+}
+
+// SmartShuffle reorders the queue to maximise artist diversity while keeping
+// some proximity to the original order.
+func (e *DefaultEngine) SmartShuffle() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if len(e.queue) <= 2 {
+		return
+	}
+
+	e.queue = smartShuffleTracks(e.queue)
+	e.saveQueue()
+}
+
+func smartShuffleTracks(tracks []provider.Track) []provider.Track {
+	if len(tracks) <= 1 {
+		return tracks
+	}
+
+	// Group tracks by artist
+	artistTracks := make(map[string][]provider.Track)
+	var noArtist []provider.Track
+	for _, t := range tracks {
+		if t.Artist == "" {
+			noArtist = append(noArtist, t)
+		} else {
+			artistTracks[t.Artist] = append(artistTracks[t.Artist], t)
+		}
+	}
+
+	// Build a round-robin iterator through artists
+	type artistQueue struct {
+		artist string
+		tracks []provider.Track
+		pos    int
+	}
+	var queues []artistQueue
+	for artist, trks := range artistTracks {
+		queues = append(queues, artistQueue{artist: artist, tracks: trks})
+	}
+	// Shuffle artist order for randomness
+	rand.Shuffle(len(queues), func(i, j int) { queues[i], queues[j] = queues[j], queues[i] })
+
+	result := make([]provider.Track, 0, len(tracks))
+	emptyCount := 0
+
+	for len(result) < len(tracks) {
+		progress := false
+		for i := range queues {
+			if queues[i].pos < len(queues[i].tracks) {
+				result = append(result, queues[i].tracks[queues[i].pos])
+				queues[i].pos++
+				progress = true
+			}
+		}
+		// Interleave no-artist tracks periodically
+		if emptyCount < len(noArtist) && (len(result)%3 == 0 || !progress) {
+			result = append(result, noArtist[emptyCount])
+			emptyCount++
+			progress = true
+		}
+		if !progress {
+			break
+		}
+	}
+
+	// Append any remaining no-artist tracks
+	for emptyCount < len(noArtist) {
+		result = append(result, noArtist[emptyCount])
+		emptyCount++
+	}
+
+	return result
 }

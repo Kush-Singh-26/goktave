@@ -104,9 +104,9 @@ func TestFetchLrcLibLyrics_httptest(t *testing.T) {
 	t.Cleanup(func() { lrcLibAPIBase = orig })
 
 	cfg := config.Default()
-	e := &DefaultEngine{cfg: cfg}
+	e := &DefaultEngine{cfg: cfg, httpClient: &http.Client{Timeout: 3 * time.Second}}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
 	lyrics, err := e.fetchLrcLibLyrics(ctx, "Test line", "Test Artist", 200)

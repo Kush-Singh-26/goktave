@@ -2,14 +2,18 @@ package db
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 	bolt "go.etcd.io/bbolt"
 )
 
+// AddToHistory saves the track and records it in the play history.
 func (db *DB) AddToHistory(track provider.Track) error {
-	_ = db.SaveTrack(track)
+	if err := db.SaveTrack(track); err != nil {
+		return fmt.Errorf("save track before history: %w", err)
+	}
 	return db.conn.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(BucketHistory)
 		key := []byte(time.Now().Format(time.RFC3339Nano))
@@ -17,6 +21,7 @@ func (db *DB) AddToHistory(track provider.Track) error {
 	})
 }
 
+// AddSearch records a search query in the search history.
 func (db *DB) AddSearch(query string) error {
 	if query == "" {
 		return nil
@@ -25,10 +30,31 @@ func (db *DB) AddSearch(query string) error {
 		b := tx.Bucket(BucketSearch)
 		// Use timestamp as key for ordering, query as value
 		key := []byte(time.Now().Format(time.RFC3339Nano))
-		return b.Put(key, []byte(query))
+		if err := b.Put(key, []byte(query)); err != nil {
+			return err
+		}
+		// Evict oldest entries if bucket exceeds 500.
+		c := b.Cursor()
+		count := 0
+		for k, _ := c.First(); k != nil; k, _ = c.Next() {
+			count++
+		}
+		const maxSearchHistory = 500
+		if count > maxSearchHistory {
+			c = b.Cursor()
+			toDelete := make([][]byte, 0, count-maxSearchHistory)
+			for k, _ := c.First(); k != nil && count-len(toDelete) > maxSearchHistory; k, _ = c.Next() {
+				toDelete = append(toDelete, k)
+			}
+			for _, k := range toDelete {
+				_ = b.Delete(k)
+			}
+		}
+		return nil
 	})
 }
 
+// GetSearchHistory returns the most recent unique search queries, up to limit.
 func (db *DB) GetSearchHistory(limit int) ([]string, error) {
 	var history []string
 	seen := make(map[string]bool)
@@ -47,6 +73,7 @@ func (db *DB) GetSearchHistory(limit int) ([]string, error) {
 	return history, err
 }
 
+// GetHistory returns the most recently played tracks, up to the given limit.
 func (db *DB) GetHistory(limit int) ([]provider.Track, error) {
 	var tracks []provider.Track
 	err := db.conn.View(func(tx *bolt.Tx) error {

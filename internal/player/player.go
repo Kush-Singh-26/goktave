@@ -13,6 +13,7 @@ import (
 	oto "github.com/ebitengine/oto/v3"
 )
 
+// State represents the current playback state of the player.
 type State int
 
 const (
@@ -22,6 +23,7 @@ const (
 	StatePaused
 )
 
+// String returns a human-readable name for the playback state.
 func (s State) String() string {
 	switch s {
 	case StateStopped:
@@ -37,6 +39,7 @@ func (s State) String() string {
 	}
 }
 
+// AudioPlayer defines the interface for audio playback operations.
 type AudioPlayer interface {
 	Play(url string) error
 	PlayWithOffset(url string, offset time.Duration) error
@@ -53,6 +56,7 @@ type AudioPlayer interface {
 	GetVisualizerBars(n int) []float64
 }
 
+// Player implements AudioPlayer using ffmpeg for decoding and oto for output.
 type Player struct {
 	mu      sync.Mutex
 	speaker *Speaker
@@ -78,6 +82,7 @@ type Player struct {
 	bufPtr         int
 }
 
+// New creates a new Player backed by the given Speaker.
 func New(s *Speaker) *Player {
 	return &Player{
 		speaker:   s,
@@ -86,10 +91,13 @@ func New(s *Speaker) *Player {
 	}
 }
 
+// Play starts playback of the audio at the given URL from the beginning.
 func (p *Player) Play(url string) error {
 	return p.PlayWithOffset(url, 0)
 }
 
+// PlayWithOffset starts playback of the audio at the given URL, seeking to
+// the specified offset.
 func (p *Player) PlayWithOffset(url string, offset time.Duration) error {
 	p.mu.Lock()
 	p.stopLocked()
@@ -223,6 +231,7 @@ func (p *Player) Wait() error {
 	return p.waitErr
 }
 
+// Stop halts the current playback and releases resources.
 func (p *Player) Stop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -260,6 +269,7 @@ func (p *Player) LastPosition() time.Duration {
 	return p.lastPos
 }
 
+// Pause pauses the current playback without releasing resources.
 func (p *Player) Pause() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -270,6 +280,7 @@ func (p *Player) Pause() {
 	}
 }
 
+// Resume resumes playback after a pause.
 func (p *Player) Resume() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -280,6 +291,7 @@ func (p *Player) Resume() {
 	}
 }
 
+// TogglePause pauses if playing or resumes if paused; returns true if paused.
 func (p *Player) TogglePause() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -300,6 +312,7 @@ func (p *Player) TogglePause() bool {
 	return false
 }
 
+// Position returns the current playback position.
 func (p *Player) Position() time.Duration {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -309,6 +322,7 @@ func (p *Player) Position() time.Duration {
 	return p.posElapsed
 }
 
+// SetVolume sets the playback volume (0.0 to 2.0).
 func (p *Player) SetVolume(v float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -324,12 +338,14 @@ func (p *Player) SetVolume(v float64) {
 	}
 }
 
+// GetVolume returns the current playback volume.
 func (p *Player) GetVolume() float64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.volume
 }
 
+// State returns the current playback state.
 func (p *Player) State() State {
 	p.mu.Lock()
 	defer p.mu.Unlock()

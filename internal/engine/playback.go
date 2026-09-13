@@ -7,22 +7,28 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Kush-Singh-26/goktave/internal/db"
 	"github.com/Kush-Singh-26/goktave/internal/logger"
 	"github.com/Kush-Singh-26/goktave/internal/player"
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
 
+// Play starts playback of the given track, replacing any currently playing track.
 func (e *DefaultEngine) Play(track provider.Track) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.playLockedWithOffset(track, true, 0)
+	return e.playLockedWithOffset(track, true, 0, db.PlaybackEndManualSkip, true)
 }
 
 func (e *DefaultEngine) playLocked(track provider.Track, addToHistory bool) error {
-	return e.playLockedWithOffset(track, addToHistory, 0)
+	return e.playLockedAfterEnd(track, addToHistory, db.PlaybackEndManualSkip)
 }
 
-func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory bool, offset time.Duration) error {
+func (e *DefaultEngine) playLockedAfterEnd(track provider.Track, addToHistory bool, endReason string) error {
+	return e.playLockedWithOffset(track, addToHistory, 0, endReason, true)
+}
+
+func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory bool, offset time.Duration, endReason string, finishPrevious bool) error {
 	// Try to get enriched metadata from DB
 	if dbTrack, err := e.db.GetTrack(track.VideoID); err == nil {
 		track = *dbTrack
@@ -47,21 +53,8 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
 
-	if addToHistory && e.currentTrack != nil {
-		isDuplicate := false
-		if len(e.history) > 0 {
-			lastTrack := e.history[len(e.history)-1]
-			if lastTrack.VideoID == e.currentTrack.VideoID {
-				isDuplicate = true
-			}
-		}
-		if !isDuplicate {
-			e.history = append(e.history, *e.currentTrack)
-			if len(e.history) > 50 {
-				e.history = e.history[1:]
-			}
-			_ = e.db.AddToHistory(*e.currentTrack)
-		}
+	if finishPrevious {
+		e.finishCurrentPlaybackLocked(endReason, addToHistory)
 	}
 
 	if e.currentTrack == nil || e.currentTrack.VideoID != track.VideoID {
@@ -71,12 +64,13 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 	trackCopy := track
 	e.currentTrack = &trackCopy
 	e.currentTrackStart = time.Now().Add(-offset)
+	e.currentTrackDone = false
 	e.saveState()
 
 	// Background task for lyrics and suggestions
 	go func() {
 		logger.L.Debug("Engine fetching UpNext", "videoId", track.VideoID)
-		tracks, browseID, err := e.provider.GetUpNext(track.VideoID)
+		tracks, browseID, err := e.provider.GetUpNext(ctx, track.VideoID)
 		if err != nil {
 			logger.L.Error("Engine UpNext failed", "err", err)
 			return
@@ -99,10 +93,11 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 		// queue with radio tracks for the previous song.
 		if len(e.queue) == 0 && len(tracks) > 1 &&
 			e.currentTrack != nil && e.currentTrack.VideoID == track.VideoID {
-			for i := 1; i < 21 && i < len(tracks); i++ {
-				e.queue = append(e.queue, tracks[i])
+			recommended := e.recommender.RankCandidates(track, tracks, e.queue, 20)
+			if len(recommended) > 0 {
+				e.queue = append(e.queue, recommended...)
+				e.saveQueue()
 			}
-			e.saveQueue()
 		}
 		e.mu.Unlock()
 
@@ -219,7 +214,7 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 		}
 		if err == nil && e.currentTrack != nil && e.currentTrack.VideoID == track.VideoID {
 			e.mu.Unlock()
-			e.Next()
+			e.nextWithEndReason(db.PlaybackEndCompleted)
 		} else if err != nil && e.currentTrack != nil && e.currentTrack.VideoID == track.VideoID {
 			e.mu.Unlock()
 			// ffmpeg died mid-stream: treat like any other playback failure
@@ -242,6 +237,7 @@ func (e *DefaultEngine) handlePlaybackFailure(track provider.Track, addToHistory
 
 	e.mu.Lock()
 	if e.currentTrack != nil && e.currentTrack.VideoID == track.VideoID {
+		e.finishCurrentPlaybackLocked(db.PlaybackEndPlaybackError, addToHistory)
 		e.currentStreamURL = ""
 	}
 	e.preloadID = ""
@@ -265,7 +261,7 @@ func (e *DefaultEngine) handlePlaybackFailure(track provider.Track, addToHistory
 	}
 
 	if skip {
-		e.Next()
+		e.nextWithEndReason(db.PlaybackEndPlaybackError)
 	}
 }
 
@@ -280,6 +276,7 @@ func (e *DefaultEngine) setLyrics(track provider.Track, lyrics string) {
 	e.currentLyrics = lyrics
 }
 
+// Seek jumps to the given offset in the current track, restarting playback.
 func (e *DefaultEngine) Seek(offset time.Duration) error {
 	e.mu.Lock()
 	if e.currentTrack == nil {
@@ -298,10 +295,15 @@ func (e *DefaultEngine) Seek(offset time.Duration) error {
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.playLockedWithOffset(track, false, offset)
+	return e.playLockedWithOffset(track, false, offset, db.PlaybackEndSeekRestart, false)
 }
 
+// Stop halts the current playback and resets the player.
 func (e *DefaultEngine) Stop() {
+	e.mu.Lock()
+	e.finishCurrentPlaybackLocked(db.PlaybackEndStop, false)
+	e.mu.Unlock()
+
 	e.player.Stop()
 	if e.mpris != nil {
 		e.mpris.UpdatePosition(0)
@@ -309,12 +311,13 @@ func (e *DefaultEngine) Stop() {
 	}
 }
 
+// TogglePause pauses if playing or resumes if paused; returns true if paused.
 func (e *DefaultEngine) TogglePause() bool {
 	e.mu.Lock()
 	if e.player.State() == player.StateStopped && e.currentTrack != nil {
 		t := *e.currentTrack
 		pos := e.player.LastPosition()
-		err := e.playLockedWithOffset(t, false, pos)
+		err := e.playLockedWithOffset(t, false, pos, db.PlaybackEndSeekRestart, false)
 		e.mu.Unlock()
 		if err != nil {
 			logger.L.Error("failed to resume stopped track", "err", err)

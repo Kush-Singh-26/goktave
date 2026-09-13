@@ -20,7 +20,8 @@ import (
 
 func main() {
 	// Initialize logger
-	cleanup, err := logger.Init()
+	cfg := config.Default()
+	cleanup, err := logger.Init(cfg.ConfigDir)
 	if err != nil {
 		fmt.Printf("Fatal: Could not initialize logger: %v\n", err)
 		os.Exit(1)
@@ -29,8 +30,7 @@ func main() {
 
 	logger.L.Info("Goktave starting...")
 
-	// Initialize config
-	cfg := config.Default()
+	// Initialize config (already initialized above for logger)
 
 	// Dependency check (honors YTDLP_PATH override)
 	if err := checkDependencies(cfg); err != nil {

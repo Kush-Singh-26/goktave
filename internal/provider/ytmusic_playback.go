@@ -8,12 +8,13 @@ import (
 	"strings"
 )
 
-func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
+// GetUpNext returns suggested tracks and a lyrics browse ID for the given video.
+func (p *YTMusicProvider) GetUpNext(ctx context.Context, videoID string) ([]Track, string, error) {
 	url := "https://music.youtube.com/youtubei/v1/next?key=" + p.apiKey
 
-	payload := map[string]interface{}{
-		"context": map[string]interface{}{
-			"client": map[string]interface{}{
+	payload := map[string]any{
+		"context": map[string]any{
+			"client": map[string]any{
 				"clientName":    "WEB_REMIX",
 				"clientVersion": "1.20240401.01.00",
 				"hl":            "en",
@@ -25,7 +26,7 @@ func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
 	}
 
 	bodyBytes, _ := json.Marshal(payload)
-	req, _ := http.NewRequest("POST", url, bytes.NewBuffer(bodyBytes))
+	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(bodyBytes))
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36")
@@ -41,7 +42,7 @@ func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
 		return nil, "", ErrRateLimited
 	}
 
-	var root map[string]interface{}
+	var root map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&root); err != nil {
 		return nil, "", err
 	}
@@ -54,7 +55,7 @@ func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
 		results = dig(root, "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer", "watchNextTabbedResultsRenderer", "tabs", "0", "tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer", "contents")
 	}
 
-	suggestions, ok := results.([]interface{})
+	suggestions, ok := results.([]any)
 	tracks := make([]Track, 0, len(suggestions))
 	if ok {
 		for _, s := range suggestions {
@@ -107,7 +108,7 @@ func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
 	// Lyrics browseId
 	lyricsBrowseID := ""
 	tabs := dig(root, "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer", "watchNextTabbedResultsRenderer", "tabs")
-	if tabList, ok := tabs.([]interface{}); ok {
+	if tabList, ok := tabs.([]any); ok {
 		for _, t := range tabList {
 			tab := dig(t, "tabRenderer")
 			title := digStr(tab, "title")
@@ -121,16 +122,17 @@ func (p *YTMusicProvider) GetUpNext(videoID string) ([]Track, string, error) {
 	return tracks, lyricsBrowseID, nil
 }
 
+// GetLyrics fetches the lyrics text for the given browse ID.
 func (p *YTMusicProvider) GetLyrics(ctx context.Context, browseID string) (string, error) {
 	if browseID == "" {
 		return "No lyrics available for this track.", nil
 	}
 
-	url := "https://music.youtube.com/youtubei/v1/browse?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-KLET5YdCE"
+	url := "https://music.youtube.com/youtubei/v1/browse?key=" + p.apiKey
 
-	payload := map[string]interface{}{
-		"context": map[string]interface{}{
-			"client": map[string]interface{}{
+	payload := map[string]any{
+		"context": map[string]any{
+			"client": map[string]any{
 				"clientName":    "WEB_REMIX",
 				"clientVersion": "1.20240401.01.00",
 				"hl":            "en",
@@ -151,14 +153,14 @@ func (p *YTMusicProvider) GetLyrics(ctx context.Context, browseID string) (strin
 	}
 	defer resp.Body.Close()
 
-	var root map[string]interface{}
+	var root map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&root); err != nil {
 		return "", err
 	}
 
 	lyricsText := ""
 	runs := dig(root, "contents", "sectionListRenderer", "contents", "0", "musicDescriptionShelfRenderer", "description", "runs")
-	if runList, ok := runs.([]interface{}); ok {
+	if runList, ok := runs.([]any); ok {
 		for _, r := range runList {
 			lyricsText += digStr(r, "text")
 		}

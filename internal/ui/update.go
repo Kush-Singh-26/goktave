@@ -392,9 +392,31 @@ func (m *Model) handleKeyMsg(msg tea.KeyMsg) tea.Cmd {
 			}
 			return nil
 		}
-	case "S": // Shuffle
-		m.engine.Shuffle()
-		m.statusBar.SetStatus("Shuffled queue")
+	case "S": // Smart Shuffle
+		m.engine.SmartShuffle()
+		m.statusBar.SetStatus("Smart shuffled queue")
+		return nil
+	case "M": // Cycle recommendation mode
+		cfg := m.engine.GetConfig()
+		var next string
+		switch cfg.RecommendationMode {
+		case "balanced":
+			next = "familiar"
+		case "familiar":
+			next = "discover"
+		default:
+			next = "balanced"
+		}
+		m.engine.SetRecommendationMode(next)
+		m.statusBar.SetStatus("Recommendation mode: " + next)
+		return nil
+	case "~": // Toggle debug overlay
+		m.showDebugOverlay = !m.showDebugOverlay
+		if m.showDebugOverlay {
+			m.statusBar.SetStatus("Debug overlay on")
+		} else {
+			m.statusBar.SetStatus("Debug overlay off")
+		}
 		return nil
 	case "z": // Previous
 		if err := m.engine.Prev(); err != nil {
@@ -531,7 +553,7 @@ func (m *Model) handleKeyMsg(msg tea.KeyMsg) tea.Cmd {
 
 	case "]":
 		vol := m.engine.GetVolume()
-		vol += 0.05
+		vol += m.engine.GetConfig().VolumeStep
 		if vol > 2.0 {
 			vol = 2.0
 		}
@@ -541,7 +563,7 @@ func (m *Model) handleKeyMsg(msg tea.KeyMsg) tea.Cmd {
 
 	case "[":
 		vol := m.engine.GetVolume()
-		vol -= 0.05
+		vol -= m.engine.GetConfig().VolumeStep
 		if vol < 0.0 {
 			vol = 0.0
 		}
@@ -736,7 +758,10 @@ func (m *Model) handleTick() []tea.Cmd {
 	}
 
 	m.downloadProgress = m.engine.GetActiveDownloads()
-	m.refreshResults()
+	if len(m.downloadProgress) != m.lastDownloadCount {
+		m.lastDownloadCount = len(m.downloadProgress)
+		m.refreshResults()
+	}
 
 	lyricsText := m.engine.GetLyrics()
 	if lyricsText != m.lastLyricsText {
@@ -814,7 +839,7 @@ func (m *Model) handleTick() []tea.Cmd {
 			}
 		}
 
-		if pct > 0.90 && !m.engine.IsPreloading() {
+		if pct > m.engine.GetConfig().PreloadThreshold && !m.engine.IsPreloading() {
 			m.engine.Preload()
 		}
 		cmds = append(cmds, m.statusBar.progress.SetPercent(pct))

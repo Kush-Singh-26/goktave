@@ -26,11 +26,84 @@ type Config struct {
 	// Provider settings
 	YTMusicKey string
 
+	// Recommendation settings
+	RecommendationMode string // "balanced", "familiar", or "discover"
+	ScoringWeights     ScoringWeights
+
+	// Resilience settings
+	CircuitBreakerThreshold int
+	CircuitBreakerWindow    time.Duration
+	RetryAttempts           int
+
+	// Download/Preload settings
+	DownloadTimeout  time.Duration
+	PreloadTimeout   time.Duration
+	PreloadThreshold float64
+
+	// Playback settings
+	HistorySize int
+
+	// UI settings
+	VolumeStep float64
+
 	// Cache settings
 	MaxCacheSizeGB float64
 	Theme          string
 	AccentOverride string
 	VizMode        int
+}
+
+// ScoringWeights controls the relative importance of different signals
+// in the recommendation engine.
+type ScoringWeights struct {
+	LikedTrackBoost    int
+	LikedArtistBoost   int
+	CachedBoost        int
+	CompletedBoost     int
+	RecentSkipPenalty  int
+	Played1hPenalty    int
+	Played24hPenalty   int
+	PlayedRecentPenalty int
+	SameArtistPenalty  int
+	ArtistStreakPenalty int
+}
+
+// DefaultScoringWeights returns the default balanced scoring weights.
+func DefaultScoringWeights() ScoringWeights {
+	return ScoringWeights{
+		LikedTrackBoost:    80,
+		LikedArtistBoost:   35,
+		CachedBoost:        10,
+		CompletedBoost:     20,
+		RecentSkipPenalty:  75,
+		Played1hPenalty:    100,
+		Played24hPenalty:   35,
+		PlayedRecentPenalty: 10,
+		SameArtistPenalty:  20,
+		ArtistStreakPenalty: 50,
+	}
+}
+
+// FamiliarScoringWeights returns weights biased toward known favorites.
+func FamiliarScoringWeights() ScoringWeights {
+	w := DefaultScoringWeights()
+	w.LikedTrackBoost = 120
+	w.LikedArtistBoost = 50
+	w.CompletedBoost = 30
+	w.SameArtistPenalty = 10
+	w.ArtistStreakPenalty = 25
+	return w
+}
+
+// DiscoverScoringWeights returns weights biased toward new discovery.
+func DiscoverScoringWeights() ScoringWeights {
+	w := DefaultScoringWeights()
+	w.LikedTrackBoost = 40
+	w.LikedArtistBoost = 15
+	w.CompletedBoost = 10
+	w.SameArtistPenalty = 50
+	w.ArtistStreakPenalty = 100
+	return w
 }
 
 func Default() *Config {
@@ -46,17 +119,27 @@ func Default() *Config {
 	_ = os.MkdirAll(audioCacheDir, 0755)
 
 	return &Config{
-		ConfigDir:      configDir,
-		QueuePath:      filepath.Join(configDir, "queue.json"),
-		DBPath:         filepath.Join(configDir, "goktave.db"),
-		AudioCacheDir:  audioCacheDir,
-		SampleRate:     44100,
-		ChannelCount:   2,
-		BufferSize:     100 * time.Millisecond,
-		YtDlpPath:      getEnv("YTDLP_PATH", "yt-dlp"),
-		YTMusicKey:     provider.DefaultAPIKey,
-		MaxCacheSizeGB: 1.0,
-		Theme:          "Terracotta (Default)",
+		ConfigDir:          configDir,
+		QueuePath:          filepath.Join(configDir, "queue.json"),
+		DBPath:             filepath.Join(configDir, "goktave.db"),
+		AudioCacheDir:      audioCacheDir,
+		SampleRate:         44100,
+		ChannelCount:       2,
+		BufferSize:         100 * time.Millisecond,
+		YtDlpPath:          getEnv("YTDLP_PATH", "yt-dlp"),
+		YTMusicKey:         provider.DefaultAPIKey,
+		MaxCacheSizeGB:     1.0,
+		Theme:              "Terracotta (Default)",
+		RecommendationMode: "balanced",
+		ScoringWeights:     DefaultScoringWeights(),
+		CircuitBreakerThreshold: 3,
+		CircuitBreakerWindow:    60 * time.Second,
+		RetryAttempts:           3,
+		DownloadTimeout:         5 * time.Minute,
+		PreloadTimeout:          15 * time.Second,
+		PreloadThreshold:        0.90,
+		HistorySize:             50,
+		VolumeStep:              0.05,
 	}
 }
 
