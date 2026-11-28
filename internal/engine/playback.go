@@ -339,6 +339,10 @@ func (e *DefaultEngine) Stop() {
 	e.SaveResumePosition(e.player.Position())
 
 	e.mu.Lock()
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
 	e.finishCurrentPlaybackLocked(db.PlaybackEndStop, false)
 	e.mu.Unlock()
 

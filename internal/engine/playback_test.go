@@ -165,8 +165,16 @@ func TestPlayFromQueue(t *testing.T) {
 	database := newTestDB(t)
 	prov := &fakeRecommendationProvider{}
 	ext := &fakeExtractor{}
-	pl := &fakePlayer{}
+	pl := &fakePlayer{
+		waitRelease: make(chan struct{}),
+		waitDone:    make(chan struct{}),
+	}
 	engine := newTestEngine(t, prov, ext, pl, database)
+	t.Cleanup(func() {
+		engine.Stop()
+		close(pl.waitRelease)
+		<-pl.waitDone
+	})
 
 	engine.Queue(provider.Track{VideoID: "v1", Title: "Track 1"})
 	engine.Queue(provider.Track{VideoID: "v2", Title: "Track 2"})

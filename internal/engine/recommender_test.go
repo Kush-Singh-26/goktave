@@ -53,12 +53,14 @@ func (f *fakeExtractor) Extract(_ context.Context, _ string) (*extractor.StreamI
 func (f *fakeExtractor) Invalidate(_ string) {}
 
 type fakePlayer struct {
-	state   player.State
-	volume  float64
-	paused  bool
-	lastPos time.Duration
-	pos     time.Duration
-	offsets chan time.Duration
+	state       player.State
+	volume      float64
+	paused      bool
+	lastPos     time.Duration
+	pos         time.Duration
+	offsets     chan time.Duration
+	waitRelease chan struct{}
+	waitDone    chan struct{}
 }
 
 func (f *fakePlayer) Play(_ string) error {
@@ -74,16 +76,22 @@ func (f *fakePlayer) PlayWithOffset(_ string, offset time.Duration) error {
 	}
 	return nil
 }
-func (f *fakePlayer) Stop()                             { f.state = player.StateStopped; f.paused = false }
-func (f *fakePlayer) Pause()                            { f.paused = true }
-func (f *fakePlayer) Resume()                           { f.paused = false }
-func (f *fakePlayer) TogglePause() bool                 { f.paused = !f.paused; return f.paused }
-func (f *fakePlayer) SetVolume(v float64)               { f.volume = v }
-func (f *fakePlayer) GetVolume() float64                { return f.volume }
-func (f *fakePlayer) State() player.State               { return f.state }
-func (f *fakePlayer) Position() time.Duration           { return f.pos }
-func (f *fakePlayer) LastPosition() time.Duration       { return f.lastPos }
-func (f *fakePlayer) Wait() error                       { return nil }
+func (f *fakePlayer) Stop()                       { f.state = player.StateStopped; f.paused = false }
+func (f *fakePlayer) Pause()                      { f.paused = true }
+func (f *fakePlayer) Resume()                     { f.paused = false }
+func (f *fakePlayer) TogglePause() bool           { f.paused = !f.paused; return f.paused }
+func (f *fakePlayer) SetVolume(v float64)         { f.volume = v }
+func (f *fakePlayer) GetVolume() float64          { return f.volume }
+func (f *fakePlayer) State() player.State         { return f.state }
+func (f *fakePlayer) Position() time.Duration     { return f.pos }
+func (f *fakePlayer) LastPosition() time.Duration { return f.lastPos }
+func (f *fakePlayer) Wait() error {
+	if f.waitRelease != nil {
+		defer close(f.waitDone)
+		<-f.waitRelease
+	}
+	return nil
+}
 func (f *fakePlayer) GetVisualizerBars(_ int) []float64 { return nil }
 
 func TestNextIgnoresStaleRecommendationResponse(t *testing.T) {
