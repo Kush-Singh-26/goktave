@@ -208,5 +208,17 @@ func TestSaveLoadQueue(t *testing.T) {
 
 func newTestEngine(t *testing.T, prov provider.Provider, ext extractor.Extractor, pl player.AudioPlayer, database *db.DB) *DefaultEngine {
 	t.Helper()
-	return New(newTestConfig(t), prov, ext, pl, database)
+	engine := New(newTestConfig(t), prov, ext, pl, database)
+	if fake, ok := pl.(*fakePlayer); ok {
+		if fake.waitRelease == nil {
+			fake.waitRelease = make(chan struct{})
+			t.Cleanup(func() {
+				engine.Stop()
+				close(fake.waitRelease)
+			})
+		} else {
+			t.Cleanup(engine.Stop)
+		}
+	}
+	return engine
 }

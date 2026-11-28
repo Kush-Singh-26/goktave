@@ -108,7 +108,7 @@ func TestNextIgnoresStaleRecommendationResponse(t *testing.T) {
 	}
 	ext := &fakeExtractor{}
 	pl := &fakePlayer{}
-	engine := New(newTestConfig(t), prov, ext, pl, database)
+	engine := newTestEngine(t, prov, ext, pl, database)
 	engine.currentTrack = &provider.Track{VideoID: "seed", Title: "Seed"}
 
 	done := make(chan error, 1)
@@ -275,7 +275,7 @@ func TestNextAutoFillsQueueFromRecommender(t *testing.T) {
 	}
 	ext := &fakeExtractor{}
 	pl := &fakePlayer{}
-	engine := New(newTestConfig(t), prov, ext, pl, database)
+	engine := newTestEngine(t, prov, ext, pl, database)
 	engine.currentTrack = &provider.Track{VideoID: "current", Title: "Current"}
 
 	if err := engine.Next(); err != nil {
