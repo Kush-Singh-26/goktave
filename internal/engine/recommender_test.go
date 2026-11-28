@@ -87,7 +87,9 @@ func (f *fakePlayer) Position() time.Duration     { return f.pos }
 func (f *fakePlayer) LastPosition() time.Duration { return f.lastPos }
 func (f *fakePlayer) Wait() error {
 	if f.waitRelease != nil {
-		defer close(f.waitDone)
+		if f.waitDone != nil {
+			defer close(f.waitDone)
+		}
 		<-f.waitRelease
 	}
 	return nil

@@ -10,8 +10,12 @@ func TestManualQueueOrderRespected(t *testing.T) {
 	database := newTestDB(t)
 	prov := &fakeRecommendationProvider{}
 	ext := &fakeExtractor{}
-	pl := &fakePlayer{}
+	pl := &fakePlayer{waitRelease: make(chan struct{})}
 	engine := newTestEngine(t, prov, ext, pl, database)
+	t.Cleanup(func() {
+		engine.Stop()
+		close(pl.waitRelease)
+	})
 
 	engine.Queue(provider.Track{VideoID: "v1", Title: "Track 1"})
 	engine.Queue(provider.Track{VideoID: "v2", Title: "Track 2"})
@@ -48,8 +52,12 @@ func TestEmptyQueueAutoFillsFromRecommender(t *testing.T) {
 		},
 	}
 	ext := &fakeExtractor{}
-	pl := &fakePlayer{}
+	pl := &fakePlayer{waitRelease: make(chan struct{})}
 	engine := newTestEngine(t, prov, ext, pl, database)
+	t.Cleanup(func() {
+		engine.Stop()
+		close(pl.waitRelease)
+	})
 
 	// Play a track with empty queue — Next should trigger recommender
 	engine.Play(provider.Track{VideoID: "seed", Title: "Seed"})

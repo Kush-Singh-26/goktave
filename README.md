@@ -80,6 +80,15 @@ go build -o goktave ./cmd/goktave
 
 Requires Go 1.27.3+ and a C compiler (oto uses CGO for audio output). With an older Go, `GOTOOLCHAIN=auto` downloads the needed toolchain.
 
+## Development checks
+
+Run tests for the main app and the standalone audio spike module with:
+
+```bash
+go test ./...
+(cd spike && go test ./...)
+```
+
 ## Usage
 
 ```bash

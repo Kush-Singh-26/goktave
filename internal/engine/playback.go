@@ -75,6 +75,9 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 		logger.L.Debug("Engine fetching UpNext", "videoId", track.VideoID)
 		tracks, browseID, err := e.provider.GetUpNext(ctx, track.VideoID)
 		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			logger.L.Error("Engine UpNext failed", "err", err)
 			return
 		}
@@ -82,6 +85,10 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 		logger.L.Debug("Engine UpNext success", "tracksCount", len(tracks), "browseID", browseID)
 
 		e.mu.Lock()
+		if ctx.Err() != nil {
+			e.mu.Unlock()
+			return
+		}
 		e.lyricsBrowseID = browseID
 
 		// Refresh current track metadata if thumbnails are missing (e.g. from old DB/Queue)
