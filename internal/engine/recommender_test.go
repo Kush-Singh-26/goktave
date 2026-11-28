@@ -57,21 +57,34 @@ type fakePlayer struct {
 	volume  float64
 	paused  bool
 	lastPos time.Duration
+	pos     time.Duration
+	offsets chan time.Duration
 }
 
-func (f *fakePlayer) Play(_ string) error                          { f.state = player.StatePlaying; f.paused = false; return nil }
-func (f *fakePlayer) PlayWithOffset(_ string, _ time.Duration) error { f.state = player.StatePlaying; f.paused = false; return nil }
-func (f *fakePlayer) Stop()                                        { f.state = player.StateStopped; f.paused = false }
-func (f *fakePlayer) Pause()                                       { f.paused = true }
-func (f *fakePlayer) Resume()                                      { f.paused = false }
-func (f *fakePlayer) TogglePause() bool                            { f.paused = !f.paused; return f.paused }
-func (f *fakePlayer) SetVolume(v float64)                          { f.volume = v }
-func (f *fakePlayer) GetVolume() float64                           { return f.volume }
-func (f *fakePlayer) State() player.State                          { return f.state }
-func (f *fakePlayer) Position() time.Duration                      { return 0 }
-func (f *fakePlayer) LastPosition() time.Duration                  { return f.lastPos }
-func (f *fakePlayer) Wait() error                                  { return nil }
-func (f *fakePlayer) GetVisualizerBars(_ int) []float64            { return nil }
+func (f *fakePlayer) Play(_ string) error {
+	f.state = player.StatePlaying
+	f.paused = false
+	return nil
+}
+func (f *fakePlayer) PlayWithOffset(_ string, offset time.Duration) error {
+	f.state = player.StatePlaying
+	f.paused = false
+	if f.offsets != nil {
+		f.offsets <- offset
+	}
+	return nil
+}
+func (f *fakePlayer) Stop()                             { f.state = player.StateStopped; f.paused = false }
+func (f *fakePlayer) Pause()                            { f.paused = true }
+func (f *fakePlayer) Resume()                           { f.paused = false }
+func (f *fakePlayer) TogglePause() bool                 { f.paused = !f.paused; return f.paused }
+func (f *fakePlayer) SetVolume(v float64)               { f.volume = v }
+func (f *fakePlayer) GetVolume() float64                { return f.volume }
+func (f *fakePlayer) State() player.State               { return f.state }
+func (f *fakePlayer) Position() time.Duration           { return f.pos }
+func (f *fakePlayer) LastPosition() time.Duration       { return f.lastPos }
+func (f *fakePlayer) Wait() error                       { return nil }
+func (f *fakePlayer) GetVisualizerBars(_ int) []float64 { return nil }
 
 func TestNextIgnoresStaleRecommendationResponse(t *testing.T) {
 	database := newTestDB(t)
@@ -379,17 +392,17 @@ func newTestConfig(t *testing.T) *config.Config {
 	t.Helper()
 	dir := t.TempDir()
 	return &config.Config{
-		ConfigDir:              dir,
-		QueuePath:              filepath.Join(dir, "queue.json"),
-		DBPath:                 filepath.Join(dir, "goktave.db"),
-		AudioCacheDir:          filepath.Join(dir, "audio"),
+		ConfigDir:               dir,
+		QueuePath:               filepath.Join(dir, "queue.json"),
+		DBPath:                  filepath.Join(dir, "goktave.db"),
+		AudioCacheDir:           filepath.Join(dir, "audio"),
 		CircuitBreakerThreshold: 3,
-		CircuitBreakerWindow:   60 * time.Second,
-		RetryAttempts:          3,
-		DownloadTimeout:        5 * time.Minute,
-		PreloadTimeout:         15 * time.Second,
-		PreloadThreshold:       0.90,
-		HistorySize:            50,
-		VolumeStep:             0.05,
+		CircuitBreakerWindow:    60 * time.Second,
+		RetryAttempts:           3,
+		DownloadTimeout:         5 * time.Minute,
+		PreloadTimeout:          15 * time.Second,
+		PreloadThreshold:        0.90,
+		HistorySize:             50,
+		VolumeStep:              0.05,
 	}
 }

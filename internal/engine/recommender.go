@@ -66,6 +66,8 @@ func (r *providerRecommender) RankCandidates(seed provider.Track, candidates []p
 
 	recentlyPlayed := r.recentlyPlayed()
 	likedTracks, likedArtists := r.likes()
+	avoidedArtists := r.avoidedArtists()
+	biases := r.trackBiases()
 
 	// Batch-load stats for all candidates in one DB transaction.
 	candidateIDs := make([]string, 0, len(candidates))
@@ -140,6 +142,19 @@ func (r *providerRecommender) RankCandidates(seed provider.Track, candidates []p
 			score -= r.weights.SameArtistPenalty
 			reasonParts = append(reasonParts, "same artist as current")
 		}
+		if track.Artist != "" && avoidedArtists[track.Artist] {
+			// Heavier than any positive signal: the listener said no.
+			score -= 400
+			reasonParts = append(reasonParts, "artist avoided")
+		}
+		if delta, ok := biases[track.VideoID]; ok && delta != 0 {
+			score += delta
+			if delta > 0 {
+				reasonParts = append(reasonParts, "more like this")
+			} else {
+				reasonParts = append(reasonParts, "less like this")
+			}
+		}
 		if track.Artist != "" && artistCount[track.Artist] >= 2 {
 			score -= r.weights.ArtistStreakPenalty
 			reasonParts = append(reasonParts, "artist streak")
@@ -181,6 +196,18 @@ func (r *providerRecommender) RankCandidates(seed provider.Track, candidates []p
 		tracks = append(tracks, item.track)
 	}
 	return tracks
+}
+
+func (r *providerRecommender) avoidedArtists() map[string]bool {
+	artists := make(map[string]bool)
+	_ = r.db.GetState(stateAvoidArtists, &artists)
+	return artists
+}
+
+func (r *providerRecommender) trackBiases() map[string]int {
+	bias := make(map[string]int)
+	_ = r.db.GetState(stateTrackBias, &bias)
+	return bias
 }
 
 func (r *providerRecommender) recentlyPlayed() map[string]time.Time {

@@ -6,9 +6,27 @@
 ▀▀▀▀▀  ▀▀▀▀▀  ▀  ▀     ▀    ▀   ▀   ▀▀▀   ▀▀▀▀▀
 ```
 
-A terminal-based (TUI) music streaming system that plays audio from YouTube Music.
+A terminal-based (TUI) music streaming system that plays audio from YouTube Music, with an optional native desktop GUI.
 
 ---
+
+## Native GUI
+
+A native GTK desktop app built with [MyGo](https://github.com/egoist/mygo) shares the same backend, database, downloads, MPRIS and login state as the TUI:
+
+```bash
+go run ./cmd/goktave-gui                 # development
+CGO_ENABLED=1 go tool mygo build         # package into build/<platform>/
+sh build/linux-amd64/install.sh          # install for this user
+```
+
+It needs GTK 3 at runtime. Do not run the TUI and GUI at the same time — they share the same bbolt database file.
+
+The window draws with MyGo's CPU renderer so the process doesn't load Mesa's ~50 MB OpenGL stack; set `MYGO_GPU=1` to draw with the GPU instead.
+
+`CGO_ENABLED=1` matters: oto's audio output needs cgo, which `mygo build` disables by default. Packaging is driven by `mygo.json` (name, identifier, version, icon and `linux.command`); the icon is `resources/icon.png`, also embedded so unbundled runs show it. `install.sh` puts the app in `~/.local/goktave.app`, a `goktave` command in `~/.local/bin`, and an entry in the applications menu; `sh build/linux-amd64/install.sh --uninstall` removes it. The GUI installs as `goktave`, so it shadows the TUI binary of the same name when `~/.local/bin` comes first on `PATH`.
+
+GUI shortcuts: `space` play/pause, `n`/`p` next/previous, `left`/`right` seek 10s, `/` or `s` focus search, `q` queue, `l` liked, `h` history, `d` downloads.
 
 ## Features
 
@@ -45,6 +63,13 @@ sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o
 
 > **Note:** Keep yt-dlp up to date (`pip install -U yt-dlp`). YouTube frequently changes its stream URL requirements, and outdated yt-dlp versions cause playback failures. If your yt-dlp lives outside `PATH`, point goktave at it with the `YTDLP_PATH` environment variable.
 
+> **Sony earbuds (e.g. WF-C150, AAC-only):** goktave already streams bestaudio (Opus ~128–160k) and decodes to 44.1kHz via libsoxr to match BT AAC — AAC in the Sony app *is* your best transport, leave DSEE on. Lock Linux to AAC with:
+> ```bash
+> pactl list sinks | grep -i -A2 -B2 codec   # should say aac, not sbc
+> pw-dump | grep -i -A3 bluez5.codecs        # prefer [aac sbc], avoid HSP/HFP mic profile
+> ```
+> Keep goktave volume at 100% and control loudness on the buds. If Now Playing shows `⚠ low-cache`, delete that download — it predates the bestaudio fix and will re-fetch at full quality.
+
 ## Build
 
 ```bash
@@ -53,7 +78,7 @@ cd goktave
 go build -o goktave ./cmd/goktave
 ```
 
-Requires Go 1.26.2+ and a C compiler (oto uses CGO for audio output).
+Requires Go 1.27.3+ and a C compiler (oto uses CGO for audio output). With an older Go, `GOTOOLCHAIN=auto` downloads the needed toolchain.
 
 ## Usage
 

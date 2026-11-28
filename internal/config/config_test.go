@@ -7,8 +7,8 @@ import (
 
 func TestDefaultConfig(t *testing.T) {
 	cfg := Default()
-	if cfg.SampleRate != 44100 {
-		t.Errorf("expected 44100, got %d", cfg.SampleRate)
+	if cfg.SampleRate != 48000 {
+		t.Errorf("expected 48000, got %d", cfg.SampleRate)
 	}
 	if cfg.BufferSize != 100*time.Millisecond {
 		t.Errorf("expected 100ms, got %v", cfg.BufferSize)

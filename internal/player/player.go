@@ -134,8 +134,11 @@ func (p *Player) PlayWithOffset(url string, offset time.Duration) error {
 		"-analyzeduration", "100000",
 		"-i", url,
 		"-vn",
+		// Match the PipeWire sink rate (48k): YouTube Opus is already 48k
+		// so this is usually a no-op; 44.1k m4a gets one soxr upsample.
+		"-af", "aresample=osr=48000:resampler=soxr:precision=28:cutoff=0.99:cheby=1",
 		"-f", "s16le",
-		"-ar", "44100",
+		"-ar", "48000",
 		"-ac", "2",
 		"pipe:1",
 	)

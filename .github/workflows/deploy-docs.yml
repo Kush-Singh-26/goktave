@@ -1,0 +1,66 @@
+name: Deploy Documentation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Goktave
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Kosh
+        run: |
+          curl -fSL https://github.com/Kush-Singh-26/kosh/releases/latest/download/kosh-linux-amd64 -o kosh
+          chmod +x kosh
+          sudo install -m 0755 kosh /usr/local/bin/kosh
+          kosh version
+
+      - name: Checkout Kosh docs theme
+        run: git clone --depth 1 https://github.com/Kush-Singh-26/kosh-theme-docs ../kosh-theme-docs
+
+      - name: Restore source timestamps
+        uses: chetan/git-restore-mtime-action@v2
+
+      - name: Restore Kosh cache
+        uses: actions/cache@v4
+        with:
+          path: .kosh-cache
+          key: kosh-docs-${{ runner.os }}-${{ github.sha }}
+          restore-keys: kosh-docs-${{ runner.os }}-
+
+      - name: Build documentation
+        run: kosh build --baseurl https://kush-singh-26.github.io/goktave/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

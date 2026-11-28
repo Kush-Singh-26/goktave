@@ -1,0 +1,13 @@
+{
+  "name": "Goktave",
+  "slug": "goktave",
+  "identifier": "dev.kush.goktave",
+  "version": "0.1.0",
+  "main": "./cmd/goktave-gui",
+  "out": "build",
+  "linux": {
+    "webview": false,
+    "categories": ["AudioVideo", "Audio"],
+    "command": ["goktave"]
+  }
+}

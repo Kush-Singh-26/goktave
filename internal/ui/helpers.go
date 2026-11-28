@@ -2,14 +2,13 @@ package ui
 
 import (
 	"context"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	lipgloss "charm.land/lipgloss/v2"
 
+	"github.com/Kush-Singh-26/goktave/internal/lrc"
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
 
@@ -167,48 +166,21 @@ func (m Model) suggestCmds(msg tea.Msg, oldVal string) []tea.Cmd {
 	}}
 }
 
-var lrcRegex = regexp.MustCompile(`^\[(\d+):(\d+)(?:\.(\d+))?\](.*)`)
-
 func parseLRC(lrcText string) []SyncedLine {
-	var lines []SyncedLine
-	for _, line := range strings.Split(lrcText, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		matches := lrcRegex.FindStringSubmatch(line)
-		if len(matches) > 0 {
-			min, _ := strconv.Atoi(matches[1])
-			sec, _ := strconv.Atoi(matches[2])
-			ms := 0
-			if matches[3] != "" {
-				val := matches[3]
-				if len(val) == 2 {
-					val += "0"
-				} else if len(val) > 3 {
-					val = val[:3]
-				}
-				ms, _ = strconv.Atoi(val)
-			}
-			d := time.Duration(min)*time.Minute + time.Duration(sec)*time.Second + time.Duration(ms)*time.Millisecond
-			text := strings.TrimSpace(matches[4])
-			// Even if empty text, keep it for line spacing parity
-			lines = append(lines, SyncedLine{Time: d, Text: text})
-		}
+	lines := lrc.Parse(lrcText)
+	out := make([]SyncedLine, len(lines))
+	for i, line := range lines {
+		out[i] = SyncedLine{Time: line.Time, Text: line.Text}
 	}
-	return lines
+	return out
 }
 
 func activeLyricIndex(lines []SyncedLine, elapsed time.Duration) int {
-	activeIdx := -1
+	parsed := make([]lrc.Line, len(lines))
 	for i, line := range lines {
-		if elapsed >= line.Time {
-			activeIdx = i
-		} else {
-			break
-		}
+		parsed[i] = lrc.Line{Time: line.Time, Text: line.Text}
 	}
-	return activeIdx
+	return lrc.Active(parsed, elapsed)
 }
 
 func (m *Model) updateSyncedLyrics() {
@@ -234,11 +206,11 @@ func (m *Model) updateSyncedLyrics() {
 			activeStyle := lipgloss.NewStyle().
 				Foreground(AccentBright).
 				Bold(true)
-			formattedLines = append(formattedLines, activeStyle.Render("▶ " + line.Text))
+			formattedLines = append(formattedLines, activeStyle.Render("▶ "+line.Text))
 		} else {
 			inactiveStyle := lipgloss.NewStyle().
 				Foreground(FgMuted)
-			formattedLines = append(formattedLines, inactiveStyle.Render("  " + line.Text))
+			formattedLines = append(formattedLines, inactiveStyle.Render("  "+line.Text))
 		}
 	}
 

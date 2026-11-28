@@ -1,24 +1,28 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
 	"os"
-	"os/exec"
+	"os/signal"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Kush-Singh-26/goktave/internal/backend"
 	"github.com/Kush-Singh-26/goktave/internal/config"
-	"github.com/Kush-Singh-26/goktave/internal/db"
-	"github.com/Kush-Singh-26/goktave/internal/engine"
-	"github.com/Kush-Singh-26/goktave/internal/extractor"
 	"github.com/Kush-Singh-26/goktave/internal/logger"
 	"github.com/Kush-Singh-26/goktave/internal/mpris"
 	"github.com/Kush-Singh-26/goktave/internal/player"
-	"github.com/Kush-Singh-26/goktave/internal/provider"
+	"github.com/Kush-Singh-26/goktave/internal/server"
 	"github.com/Kush-Singh-26/goktave/internal/ui"
 )
 
 func main() {
+	serve := flag.Bool("serve", false, "Run headless HTTP API server (no TUI)")
+	addr := flag.String("addr", "127.0.0.1:7373", "Listen address for --serve")
+	flag.Parse()
+
 	// Initialize logger
 	cfg := config.Default()
 	cleanup, err := logger.Init(cfg.ConfigDir)
@@ -33,44 +37,53 @@ func main() {
 	// Initialize config (already initialized above for logger)
 
 	// Dependency check (honors YTDLP_PATH override)
-	if err := checkDependencies(cfg); err != nil {
+	if err := backend.CheckDependencies(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Fatal error: %v\n", err)
 		os.Exit(1)
 	}
 
-	// Initialize database
-	database, err := db.New(cfg.DBPath)
+	b, err := backend.New(cfg)
 	if err != nil {
-		logger.L.Error("Could not initialize database", "err", err)
+		logger.L.Error("Could not initialize backend", "err", err)
 		os.Exit(1)
 	}
-	defer database.Close()
+	defer b.Close()
+	eng := b.Engine
 
-	// Load saved config if it exists
-	var savedCfg config.Config
-	if err := database.GetState("config", &savedCfg); err == nil {
-		// Only override persistent fields
-		cfg.MaxCacheSizeGB = savedCfg.MaxCacheSizeGB
-		cfg.Theme = savedCfg.Theme
-		cfg.AccentOverride = savedCfg.AccentOverride
-		cfg.VizMode = savedCfg.VizMode
+	if *serve {
+		mgr, err := mpris.Start(
+			func() { eng.TogglePause() },
+			func() {
+				if eng.GetState() == player.StatePaused {
+					eng.TogglePause()
+				}
+			},
+			func() {
+				if eng.GetState() == player.StatePlaying {
+					eng.TogglePause()
+				}
+			},
+			func() { eng.Next() },
+			func() { eng.Prev() },
+			func(offset time.Duration) { eng.Seek(eng.GetPlayPosition() + offset) },
+			func(position time.Duration) { eng.Seek(position) },
+		)
+		if err == nil {
+			eng.SetMPRIS(mgr)
+		}
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer cancel()
+		ready := make(chan string, 1)
+		go func() {
+			fmt.Printf("GOKTAVE_READY %s\n", <-ready)
+		}()
+		logger.L.Info("Serving HTTP API", "addr", *addr)
+		if err := server.New(eng).Listen(ctx, *addr, ready); err != nil && ctx.Err() == nil {
+			logger.L.Error("Server error", "err", err)
+			os.Exit(1)
+		}
+		return
 	}
-
-	// Initialize the audio system
-	speaker, err := player.NewSpeaker(cfg)
-	if err != nil {
-		logger.L.Error("Could not initialize audio", "err", err)
-		os.Exit(1)
-	}
-	pl := player.New(speaker)
-	defer pl.Stop()
-
-	// Initialize backend services
-	prov := provider.NewYTMusicProvider(cfg.YTMusicKey)
-	ext := extractor.NewCachedExtractor(extractor.New(cfg), 4*time.Hour)
-
-	// Initialize the Engine
-	eng := engine.New(cfg, prov, ext, pl, database)
 
 	// Initialize the UI Model
 	m := ui.NewModel(eng)
@@ -98,6 +111,8 @@ func main() {
 		func() {
 			eng.Prev()
 		},
+		func(offset time.Duration) { eng.Seek(eng.GetPlayPosition() + offset) },
+		func(position time.Duration) { eng.Seek(position) },
 	)
 	if err == nil {
 		eng.SetMPRIS(manager)
@@ -109,21 +124,4 @@ func main() {
 		logger.L.Error("Error running program", "err", err)
 		os.Exit(1)
 	}
-}
-
-func checkDependencies(cfg *config.Config) error {
-	deps := map[string]string{
-		"ffmpeg": "ffmpeg",
-		"yt-dlp": cfg.YtDlpPath,
-	}
-	for name, bin := range deps {
-		if _, err := exec.LookPath(bin); err != nil {
-			hint := ""
-			if name == "yt-dlp" && cfg.YtDlpPath != "yt-dlp" {
-				hint = fmt.Sprintf(" (YTDLP_PATH=%s)", cfg.YtDlpPath)
-			}
-			return fmt.Errorf("%s not found%s. Please install it", name, hint)
-		}
-	}
-	return nil
 }

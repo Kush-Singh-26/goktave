@@ -46,6 +46,14 @@ type Config struct {
 	// UI settings
 	VolumeStep float64
 
+	// GUI settings
+	LyricsOffsetMS   int  // lyric highlight offset, milliseconds
+	AlbumColorAccent bool // derive the accent colour from artwork
+
+	// Scrobbling
+	ListenBrainzEnabled bool
+	ListenBrainzToken   string
+
 	// Cache settings
 	MaxCacheSizeGB float64
 	Theme          string
@@ -56,31 +64,44 @@ type Config struct {
 // ScoringWeights controls the relative importance of different signals
 // in the recommendation engine.
 type ScoringWeights struct {
-	LikedTrackBoost    int
-	LikedArtistBoost   int
-	CachedBoost        int
-	CompletedBoost     int
-	RecentSkipPenalty  int
-	Played1hPenalty    int
-	Played24hPenalty   int
+	LikedTrackBoost     int
+	LikedArtistBoost    int
+	CachedBoost         int
+	CompletedBoost      int
+	RecentSkipPenalty   int
+	Played1hPenalty     int
+	Played24hPenalty    int
 	PlayedRecentPenalty int
-	SameArtistPenalty  int
+	SameArtistPenalty   int
 	ArtistStreakPenalty int
 }
 
 // DefaultScoringWeights returns the default balanced scoring weights.
 func DefaultScoringWeights() ScoringWeights {
 	return ScoringWeights{
-		LikedTrackBoost:    80,
-		LikedArtistBoost:   35,
-		CachedBoost:        10,
-		CompletedBoost:     20,
-		RecentSkipPenalty:  75,
-		Played1hPenalty:    100,
-		Played24hPenalty:   35,
+		LikedTrackBoost:     80,
+		LikedArtistBoost:    35,
+		CachedBoost:         10,
+		CompletedBoost:      20,
+		RecentSkipPenalty:   75,
+		Played1hPenalty:     100,
+		Played24hPenalty:    35,
 		PlayedRecentPenalty: 10,
-		SameArtistPenalty:  20,
+		SameArtistPenalty:   20,
 		ArtistStreakPenalty: 50,
+	}
+}
+
+// ScoringWeightsForMode returns the weights a recommendation mode uses,
+// defaulting to balanced.
+func ScoringWeightsForMode(mode string) ScoringWeights {
+	switch mode {
+	case "familiar":
+		return FamiliarScoringWeights()
+	case "discover":
+		return DiscoverScoringWeights()
+	default:
+		return DefaultScoringWeights()
 	}
 }
 
@@ -119,19 +140,19 @@ func Default() *Config {
 	_ = os.MkdirAll(audioCacheDir, 0755)
 
 	return &Config{
-		ConfigDir:          configDir,
-		QueuePath:          filepath.Join(configDir, "queue.json"),
-		DBPath:             filepath.Join(configDir, "goktave.db"),
-		AudioCacheDir:      audioCacheDir,
-		SampleRate:         44100,
-		ChannelCount:       2,
-		BufferSize:         100 * time.Millisecond,
-		YtDlpPath:          getEnv("YTDLP_PATH", "yt-dlp"),
-		YTMusicKey:         provider.DefaultAPIKey,
-		MaxCacheSizeGB:     1.0,
-		Theme:              "Terracotta (Default)",
-		RecommendationMode: "balanced",
-		ScoringWeights:     DefaultScoringWeights(),
+		ConfigDir:               configDir,
+		QueuePath:               filepath.Join(configDir, "queue.json"),
+		DBPath:                  filepath.Join(configDir, "goktave.db"),
+		AudioCacheDir:           audioCacheDir,
+		SampleRate:              48000,
+		ChannelCount:            2,
+		BufferSize:              100 * time.Millisecond,
+		YtDlpPath:               getEnv("YTDLP_PATH", "yt-dlp"),
+		YTMusicKey:              provider.DefaultAPIKey,
+		MaxCacheSizeGB:          1.0,
+		Theme:                   "Terracotta (Default)",
+		RecommendationMode:      "balanced",
+		ScoringWeights:          DefaultScoringWeights(),
 		CircuitBreakerThreshold: 3,
 		CircuitBreakerWindow:    60 * time.Second,
 		RetryAttempts:           3,

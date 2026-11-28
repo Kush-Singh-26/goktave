@@ -70,11 +70,29 @@ type Engine interface {
 	GetRecommendationReason(videoID string) string
 	GetTrackStats(videoID string) (*db.TrackStats, error)
 
+	// Listener feedback for the recommender.
+	StartRadio(track provider.Track) error
+	SetTrackBias(videoID string, delta int)
+	TrackBias(videoID string) int
+	AvoidArtist(artist string)
+	AllowArtist(artist string)
+	IsArtistAvoided(artist string) bool
+	GetAudioQuality() (label string, lowCache bool)
+
 	// PollStatus returns the most recent transient status event (e.g. a
 	// playback failure) if one has occurred since the last poll.
 	PollStatus() (StatusEvent, bool)
 
 	DownloadTrack(track provider.Track)
+	DownloadTracks(tracks []provider.Track)
+
+	// Resume position persistence across launches.
+	SaveResumePosition(pos time.Duration)
+	ResumePosition(videoID string) time.Duration
+
+	// StopAfterCurrent stops playback when the current track finishes.
+	SetStopAfterCurrent(stop bool)
+	StopAfterCurrent() bool
 }
 
 // StatusEvent is a short-lived message destined for the UI status area.
@@ -96,13 +114,19 @@ type DefaultEngine struct {
 	mpris       *mpris.Manager
 	db          *db.DB
 
-	preloadID    string
-	preloadURL   string
-	isPreloading bool
+	preloadID     string
+	preloadURL    string
+	preloadACodec string
+	preloadABR    float64
+	isPreloading  bool
 
 	queue             []provider.Track
 	currentTrack      *provider.Track
+	stopAfterCurrent  bool
 	currentStreamURL  string
+	currentACodec     string
+	currentABR        float64
+	currentLowCache   bool
 	currentTrackStart time.Time
 	currentTrackDone  bool
 	currentLyrics     string
@@ -110,7 +134,8 @@ type DefaultEngine struct {
 	cancel            context.CancelFunc
 	retryCount        int
 
-	downloads map[string]float64
+	downloads   map[string]float64
+	downloadSem chan struct{}
 
 	httpClient *http.Client
 
@@ -132,6 +157,7 @@ func New(cfg *config.Config, prov provider.Provider, ext extractor.Extractor, pl
 		player:      pl,
 		db:          database,
 		downloads:   make(map[string]float64),
+		downloadSem: make(chan struct{}, 2),
 		httpClient:  &http.Client{Timeout: 3 * time.Second},
 	}
 	e.loadQueue()

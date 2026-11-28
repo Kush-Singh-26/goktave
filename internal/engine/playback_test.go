@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Kush-Singh-26/goktave/internal/provider"
 )
@@ -115,6 +116,35 @@ func TestSeekWithOffset(t *testing.T) {
 	current := engine.GetCurrentTrack()
 	if current == nil || current.VideoID != "v1" {
 		t.Fatal("current track should still be v1 after seek")
+	}
+}
+
+func TestSeekClampsToBeforeEnd(t *testing.T) {
+	database := newTestDB(t)
+	prov := &fakeRecommendationProvider{}
+	ext := &fakeExtractor{}
+	pl := &fakePlayer{offsets: make(chan time.Duration, 4)}
+	engine := newTestEngine(t, prov, ext, pl, database)
+
+	if err := engine.Play(provider.Track{VideoID: "v1", Title: "Track", Duration: 200}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-pl.offsets:
+	case <-time.After(time.Second):
+		t.Fatal("initial playback did not start")
+	}
+
+	if err := engine.Seek(200 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case off := <-pl.offsets:
+		if off != 199*time.Second {
+			t.Fatalf("seek to end should clamp to 199s, got %v", off)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("seek did not restart playback")
 	}
 }
 

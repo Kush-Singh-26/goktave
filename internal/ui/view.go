@@ -708,6 +708,12 @@ func (m Model) renderNowPlaying(innerHeight, innerWidth int) string {
 		if track.LocalPath != "" {
 			artistLine += " " + StyleBadgeCached.Render("✓ cached")
 		}
+		if q, low := m.engine.GetAudioQuality(); q != "" {
+			artistLine += " " + StyleBadgeCached.Render(q)
+			if low {
+				artistLine += " " + StyleBadgeLiked.Render("⚠ low-cache: delete download to re-fetch")
+			}
+		}
 
 		playbar := m.statusBar.PlaybarView(track, m.engine.GetState(), innerWidth)
 

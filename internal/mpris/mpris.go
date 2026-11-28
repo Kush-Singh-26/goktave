@@ -74,13 +74,15 @@ func (r *Root) Quit() *dbus.Error {
 }
 
 type Player struct {
-	OnPlayPause func()
-	OnPlay      func()
-	OnPause     func()
-	OnNext      func()
-	OnPrev      func()
-	OnRaise     func()
-	OnQuit      func()
+	OnPlayPause   func()
+	OnPlay        func()
+	OnPause       func()
+	OnNext        func()
+	OnPrev        func()
+	OnSeek        func(time.Duration)
+	OnSetPosition func(time.Duration)
+	OnRaise       func()
+	OnQuit        func()
 }
 
 func (p *Player) Play() *dbus.Error {
@@ -117,10 +119,20 @@ func (p *Player) Previous() *dbus.Error {
 	}
 	return nil
 }
-func (p *Player) Stop()     *dbus.Error                     { return nil }
-func (p *Player) Seek(offset int64) *dbus.Error             { return nil }
-func (p *Player) SetPosition(id dbus.ObjectPath, pos int64) *dbus.Error { return nil }
-func (p *Player) OpenUri(uri string) *dbus.Error            { return nil }
+func (p *Player) Stop() *dbus.Error { return nil }
+func (p *Player) Seek(offset int64) *dbus.Error {
+	if p.OnSeek != nil {
+		p.OnSeek(time.Duration(offset) * time.Microsecond)
+	}
+	return nil
+}
+func (p *Player) SetPosition(id dbus.ObjectPath, pos int64) *dbus.Error {
+	if p.OnSetPosition != nil {
+		p.OnSetPosition(time.Duration(pos) * time.Microsecond)
+	}
+	return nil
+}
+func (p *Player) OpenUri(uri string) *dbus.Error { return nil }
 
 type Manager struct {
 	conn   *dbus.Conn
@@ -128,7 +140,7 @@ type Manager struct {
 	props  *prop.Properties
 }
 
-func Start(onPlayPause func(), onPlay func(), onPause func(), onNext func(), onPrev func()) (*Manager, error) {
+func Start(onPlayPause func(), onPlay func(), onPause func(), onNext func(), onPrev func(), onSeek func(time.Duration), onSetPosition func(time.Duration)) (*Manager, error) {
 	conn, err := dbus.SessionBus()
 	if err != nil {
 		return nil, err
@@ -142,7 +154,15 @@ func Start(onPlayPause func(), onPlay func(), onPause func(), onNext func(), onP
 		return nil, fmt.Errorf("could not take bus name: reply %v", reply)
 	}
 
-	player := &Player{OnPlayPause: onPlayPause, OnPlay: onPlay, OnPause: onPause, OnNext: onNext, OnPrev: onPrev}
+	player := &Player{
+		OnPlayPause:   onPlayPause,
+		OnPlay:        onPlay,
+		OnPause:       onPause,
+		OnNext:        onNext,
+		OnPrev:        onPrev,
+		OnSeek:        onSeek,
+		OnSetPosition: onSetPosition,
+	}
 
 	propsSpec := map[string]map[string]*prop.Prop{
 		"org.mpris.MediaPlayer2": {

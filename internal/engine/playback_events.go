@@ -40,6 +40,15 @@ func (e *DefaultEngine) finishCurrentPlaybackLocked(endReason string, addToHisto
 		logger.L.Warn("failed to record playback event", "err", err)
 	}
 	e.currentTrackDone = true
+	// A stop (quit, sleep timer) is not the listener moving on: keep the
+	// position so the next launch can continue the track.
+	if endReason != db.PlaybackEndStop {
+		e.clearResumePosition(track.VideoID)
+	}
+	// Nothing was actually heard when the track failed to start.
+	if endReason != db.PlaybackEndPlaybackError {
+		e.scrobble(track, e.currentTrackStart, playedSeconds, completionRatio)
+	}
 }
 
 func (e *DefaultEngine) addCurrentTrackToHistoryLocked() {

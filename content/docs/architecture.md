@@ -1,37 +1,113 @@
 ---
 title: "Architecture"
-weight: 60
-description: "Package structure and internal design of Goktave."
+weight: 100
+description: "Package layout, data flow, storage, and concurrency."
 ---
 
-## Package Layout
+Goktave is a Go application with one engine and three frontends: the Bubble Tea TUI, the MyGo/GTK GUI, and the headless HTTP server.
+
+## Package layout
 
 ```
-cmd/goktave/          Entry point, dependency wiring
+cmd/
+  goktave/            TUI entry point and --serve mode
+  goktave-gui/        Native GUI entry point
 internal/
-  config/             Configuration defaults and persistence
-  provider/           YouTube Music API client
-  extractor/          yt-dlp subprocess wrapper
-  player/             Audio playback and FFT visualizer
-  engine/             Core business logic, state, queue
-  ui/                 Bubbletea TUI components
-  db/                 bbolt database
+  backend/            Wires config, database, provider, extractor, player, engine
+  config/             Defaults, scoring weights, environment overrides
+  db/                 bbolt storage and buckets
+  engine/             Playback, queue, history, downloads, cache, lyrics, recommendations
+  extractor/          yt-dlp wrapper with an in-memory URL cache
+  gui/                MyGo/GTK views, settings, artwork color extraction
+  logger/             JSON file logger
+  lrc/                LRC parsing and active-line lookup
   mpris/              MPRIS2 D-Bus service
-  logger/             Structured logging
-  thumbnail/          ASCII thumbnail rendering
+  player/             ffmpeg → PCM → oto playback and FFT visualizer
+  provider/           YouTube Music API client
+  scrobble/           ListenBrainz submission
+  server/             HTTP API
+  thumbnail/          Half-block album art rendering
+  ui/                 Bubble Tea model, views, components, themes
 ```
 
-## Data Flow
+## Startup flow
 
-1. **Search**: User types query → `provider` calls YouTube Music API → results displayed in TUI
-2. **Playback**: User selects track → `extractor` gets stream URL via yt-dlp → `player` decodes with ffmpeg → PCM output via oto
-3. **Preloading**: Next track in queue is preloaded during playback for gapless transitions
-4. **Lyrics**: `provider` fetches synced LRC from lrclib.net → displayed in real-time alongside playback
+1. `config.Default()` builds paths and defaults.
+2. `logger.Init` opens `goktave.log`.
+3. `backend.CheckDependencies` verifies `ffmpeg` and `yt-dlp`.
+4. `backend.New` opens bbolt, restores saved settings, creates the speaker, provider, extractor, and engine.
+5. The selected frontend starts: TUI, GUI, or HTTP server.
 
-## Key Dependencies
+The GUI and TUI call the same `backend.New`, which is why they share state and cannot run simultaneously.
 
-- [Bubbletea](https://github.com/charmbracelet/bubbletea) — TUI framework
-- [Lipgloss](https://github.com/charmbracelet/lipgloss) — TUI styling
-- [oto](https://github.com/ebitengine/oto) — Audio output
-- [bbolt](https://go.etcd.io/bbolt) — Embedded database
-- [godbus](https://github.com/godbus/dbus) — D-Bus for MPRIS2
+## Data flow
+
+### Search
+
+```
+UI → provider.Search → YouTube Music API → []Track → results list
+```
+
+Suggestions use a separate endpoint and are debounced by the UI.
+
+### Playback
+
+```
+Play(track)
+  → extractor.Extract(videoID)        yt-dlp returns a stream URL
+  → player.Play(url)                  ffmpeg decodes to PCM
+  → oto writes PCM to the device
+  → visualizer consumes the PCM buffer
+```
+
+The extractor caches resolved URLs for four hours. Downloaded tracks skip extraction entirely and play from disk.
+
+### Preloading
+
+When a track starts, the engine resolves the next queue entry in a goroutine with a 15-second timeout. The result is stored on the engine so the next transition can start without another `yt-dlp` call.
+
+### Recommendations
+
+Playback events update per-track and per-artist statistics. The recommender scores candidate tracks using those stats, likes, cache state, completion, skips, and recency, then applies the weights for the active mode. The score is used to build "Up Next" tracks and to drive smart shuffle.
+
+## Storage
+
+bbolt database at `~/.config/goktave/goktave.db`:
+
+| Bucket | Contents |
+|---|---|
+| `Tracks` | Track metadata, including `LocalPath` and `LastPlayed` |
+| `Likes` | Liked video IDs |
+| `History` | Playback history |
+| `SearchHistory` | Recent searches |
+| `Playlists` | Playlist names and track IDs |
+| `State` | Saved config (`config` key) and resume state |
+| `PlaybackEvents` | Raw play/pause/seek/complete/skip events |
+| `TrackStats` | Aggregated per-track statistics |
+| `ArtistStats` | Aggregated per-artist statistics |
+
+The queue is also snapshotted to `queue.json`, and the audio cache lives outside the database in `~/.cache/goktave/audio/`.
+
+## Concurrency
+
+- The engine guards mutable state with a read/write mutex.
+- Downloads run in background goroutines with a five-minute timeout.
+- Cache pruning walks the cache directory without holding the engine lock, so the UI does not stall.
+- The extractor has a circuit breaker (three failures in 60 seconds) and retries failed extractions up to three times.
+- The HTTP server and MPRIS callbacks enter through the same engine methods as the TUI.
+
+## Dependencies
+
+| Library | Role |
+|---|---|
+| `charm.land/bubbletea/v2` | TUI runtime |
+| `charm.land/bubbles/v2` | TUI components |
+| `charm.land/lipgloss/v2` | TUI styling |
+| `github.com/ebitengine/oto/v3` | Audio output (CGO) |
+| `github.com/egoist/mygo` | Native GUI toolkit |
+| `github.com/godbus/dbus/v5` | MPRIS2 |
+| `github.com/madelynnblue/go-dsp` | FFT for the visualizer |
+| `go.etcd.io/bbolt` | Embedded database |
+| `golang.org/x/image` | Image scaling for album art |
+
+External binaries: `ffmpeg` and `yt-dlp`.

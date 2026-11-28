@@ -74,13 +74,40 @@ func (e *DefaultEngine) nextWithEndReason(endReason string) error {
 	return e.nextLocked(endReason)
 }
 
+// SetStopAfterCurrent makes playback stop instead of advancing to the next
+// track once the current one finishes naturally.
+func (e *DefaultEngine) SetStopAfterCurrent(stop bool) {
+	e.mu.Lock()
+	e.stopAfterCurrent = stop
+	e.mu.Unlock()
+}
+
+// StopAfterCurrent reports whether the stop-after-current flag is set.
+func (e *DefaultEngine) StopAfterCurrent() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.stopAfterCurrent
+}
+
 func (e *DefaultEngine) nextLocked(endReason string) error {
+	if e.stopAfterCurrent && endReason == db.PlaybackEndCompleted {
+		e.stopAfterCurrent = false
+		e.finishCurrentPlaybackLocked(endReason, true)
+		e.player.Stop()
+		e.statusMsg = "Stopped after current track"
+		e.statusIsError = false
+		return nil
+	}
+
 	if len(e.queue) == 0 {
 		track := e.currentTrack
 		if track != nil {
 			// Check circuit breaker before calling provider
 			if e.isCircuitOpen() {
 				logger.L.Info("Provider circuit breaker is open, skipping recommendation fetch")
+				if e.enqueueDownloadedTracksLocked() {
+					return e.nextLocked(endReason)
+				}
 				e.statusMsg = "Provider temporarily unavailable (circuit breaker)"
 				e.statusIsError = true
 				return nil
@@ -110,6 +137,9 @@ func (e *DefaultEngine) nextLocked(endReason string) error {
 			if err != nil {
 				e.recordProviderFailure()
 				logger.L.Error("Failed to fetch recommendations", "err", err)
+				if e.enqueueDownloadedTracksLocked() {
+					return e.nextLocked(endReason)
+				}
 				e.statusMsg = fmt.Sprintf("Could not fetch recommendations for %s", track.Title)
 				e.statusIsError = true
 				return nil
@@ -118,6 +148,9 @@ func (e *DefaultEngine) nextLocked(endReason string) error {
 			e.recordProviderSuccess()
 
 			if len(results) == 0 {
+				if e.enqueueDownloadedTracksLocked() {
+					return e.nextLocked(endReason)
+				}
 				e.statusMsg = "No recommendations available"
 				e.statusIsError = true
 				return nil
@@ -136,6 +169,38 @@ func (e *DefaultEngine) nextLocked(endReason string) error {
 	e.saveQueue()
 
 	return e.playLockedAfterEnd(next, true, endReason)
+}
+
+// enqueueDownloadedTracksLocked adds playable local tracks when online
+// recommendations are unavailable. The engine lock must be held by the caller.
+func (e *DefaultEngine) enqueueDownloadedTracksLocked() bool {
+	tracks, err := e.db.GetDownloadedTracks()
+	if err != nil {
+		logger.L.Warn("failed to load downloaded tracks for offline playback", "err", err)
+		return false
+	}
+
+	queued := make(map[string]struct{}, len(e.queue))
+	for _, track := range e.queue {
+		queued[track.VideoID] = struct{}{}
+	}
+	for _, track := range tracks {
+		if e.currentTrack != nil && track.VideoID == e.currentTrack.VideoID {
+			continue
+		}
+		if _, exists := queued[track.VideoID]; exists {
+			continue
+		}
+		e.queue = append(e.queue, track)
+		queued[track.VideoID] = struct{}{}
+	}
+	if len(e.queue) == 0 {
+		return false
+	}
+	e.saveQueue()
+	e.statusMsg = "Continuing with downloaded tracks"
+	e.statusIsError = false
+	return true
 }
 
 func isRetryableError(err error) bool {

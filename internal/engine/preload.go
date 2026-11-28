@@ -58,6 +58,8 @@ func (e *DefaultEngine) Preload() {
 
 		e.preloadID = nextTrack.VideoID
 		e.preloadURL = urlInfo.URL
+		e.preloadACodec = urlInfo.ACodec
+		e.preloadABR = urlInfo.ABR
 		logger.L.Info("preload successful", "title", nextTrack.Title)
 	}()
 }

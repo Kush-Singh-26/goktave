@@ -57,7 +57,11 @@ func (e *DefaultEngine) downloadTrack(track provider.Track) {
 	e.downloads[track.VideoID] = 0
 	e.mu.Unlock()
 
+	// Cap concurrent yt-dlp runs: a whole playlist queued at once would
+	// otherwise spawn one process per track and get rate limited.
 	go func() {
+		e.downloadSem <- struct{}{}
+		defer func() { <-e.downloadSem }()
 		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.DownloadTimeout)
 		defer cancel()
 
@@ -76,7 +80,7 @@ func (e *DefaultEngine) downloadTrack(track provider.Track) {
 			"--no-warnings",
 			"--newline",
 			"--progress",
-			"--format", "bestaudio[abr<=96][ext=webm]/bestaudio[abr<=96]/bestaudio[ext=webm]/bestaudio",
+			"--format", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
 			"-o", tmpPath,
 			"https://youtube.com/watch?v="+track.VideoID,
 		)
@@ -245,4 +249,12 @@ func (e *DefaultEngine) GetActiveDownloads() map[string]float64 {
 // DownloadTrack queues the given track for background download to local cache.
 func (e *DefaultEngine) DownloadTrack(track provider.Track) {
 	e.downloadTrack(track)
+}
+
+// DownloadTracks queues a batch for background caching. Each download starts
+// as soon as a slot is free; already-cached tracks are skipped by downloadTrack.
+func (e *DefaultEngine) DownloadTracks(tracks []provider.Track) {
+	for _, t := range tracks {
+		e.downloadTrack(t)
+	}
 }

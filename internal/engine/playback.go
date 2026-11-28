@@ -59,6 +59,9 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 
 	if e.currentTrack == nil || e.currentTrack.VideoID != track.VideoID {
 		e.currentStreamURL = ""
+		e.currentACodec = ""
+		e.currentABR = 0
+		e.currentLowCache = false
 	}
 
 	trackCopy := track
@@ -139,15 +142,24 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 
 	go func() {
 		var streamURL string
+		var aCodec string
+		var aBR float64
+		lowCache := false
 
 		// 1. Check if local file exists (Highest priority)
 		localPath := track.LocalPath
 		if localPath == "" {
 			localPath = filepath.Join(e.cfg.AudioCacheDir, track.VideoID+".webm")
 		}
-		if _, err := os.Stat(localPath); err == nil {
+		if fi, err := os.Stat(localPath); err == nil {
 			logger.L.Info("Playing from local cache", "title", track.Title)
 			streamURL = localPath
+			aCodec = "cache"
+			// ponytail: size/duration estimate instead of ffprobe, re-download if low
+			if track.Duration > 0 {
+				aBR = float64(fi.Size()*8) / 1000 / float64(track.Duration)
+				lowCache = aBR > 0 && aBR < 100
+			}
 
 			// Update DB with local path and LastPlayed
 			track.LocalPath = localPath
@@ -161,8 +173,12 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 			if e.preloadID == track.VideoID && e.preloadURL != "" {
 				logger.L.Info("Using preloaded URL", "title", track.Title)
 				streamURL = e.preloadURL
+				aCodec = e.preloadACodec
+				aBR = e.preloadABR
 				e.preloadID = ""
 				e.preloadURL = ""
+				e.preloadACodec = ""
+				e.preloadABR = 0
 			}
 			e.mu.Unlock()
 		}
@@ -172,6 +188,8 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 			e.mu.Lock()
 			if e.currentStreamURL != "" {
 				streamURL = e.currentStreamURL
+				aCodec = e.currentACodec
+				aBR = e.currentABR
 			}
 			e.mu.Unlock()
 		}
@@ -184,6 +202,8 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 				return
 			}
 			streamURL = info.URL
+			aCodec = info.ACodec
+			aBR = info.ABR
 		}
 
 		// Trigger background download whenever the track isn't already on
@@ -195,6 +215,9 @@ func (e *DefaultEngine) playLockedWithOffset(track provider.Track, addToHistory 
 
 		e.mu.Lock()
 		e.currentStreamURL = streamURL
+		e.currentACodec = aCodec
+		e.currentABR = aBR
+		e.currentLowCache = lowCache
 		e.mu.Unlock()
 
 		if err := e.player.PlayWithOffset(streamURL, offset); err != nil {
@@ -239,9 +262,14 @@ func (e *DefaultEngine) handlePlaybackFailure(track provider.Track, addToHistory
 	if e.currentTrack != nil && e.currentTrack.VideoID == track.VideoID {
 		e.finishCurrentPlaybackLocked(db.PlaybackEndPlaybackError, addToHistory)
 		e.currentStreamURL = ""
+		e.currentACodec = ""
+		e.currentABR = 0
+		e.currentLowCache = false
 	}
 	e.preloadID = ""
 	e.preloadURL = ""
+	e.preloadACodec = ""
+	e.preloadABR = 0
 	skip := addToHistory && e.retryCount < 3
 	giveUp := addToHistory && !skip
 	if skip {
@@ -289,8 +317,14 @@ func (e *DefaultEngine) Seek(offset time.Duration) error {
 	if offset < 0 {
 		offset = 0
 	}
-	if track.Duration > 0 && offset.Seconds() > float64(track.Duration) {
-		offset = time.Duration(track.Duration) * time.Second
+	if track.Duration > 0 {
+		max := time.Duration(track.Duration)*time.Second - time.Second
+		if max < 0 {
+			max = 0
+		}
+		if offset > max {
+			offset = max
+		}
 	}
 
 	e.mu.Lock()
@@ -300,6 +334,10 @@ func (e *DefaultEngine) Seek(offset time.Duration) error {
 
 // Stop halts the current playback and resets the player.
 func (e *DefaultEngine) Stop() {
+	// Keep where the listener was: Stop is how both frontends shut down, and
+	// the next launch should continue from here rather than from the start.
+	e.SaveResumePosition(e.player.Position())
+
 	e.mu.Lock()
 	e.finishCurrentPlaybackLocked(db.PlaybackEndStop, false)
 	e.mu.Unlock()
@@ -317,6 +355,15 @@ func (e *DefaultEngine) TogglePause() bool {
 	if e.player.State() == player.StateStopped && e.currentTrack != nil {
 		t := *e.currentTrack
 		pos := e.player.LastPosition()
+		// A position restored from the previous launch is the only one
+		// available after a restart, where the player reports zero.
+		if saved := e.ResumePosition(t.VideoID); saved > pos {
+			pos = saved
+		}
+		// Never resume in the last second: that just ends the track again.
+		if t.Duration > 0 && pos >= time.Duration(t.Duration)*time.Second-time.Second {
+			pos = 0
+		}
 		err := e.playLockedWithOffset(t, false, pos, db.PlaybackEndSeekRestart, false)
 		e.mu.Unlock()
 		if err != nil {

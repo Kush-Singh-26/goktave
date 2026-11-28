@@ -21,16 +21,11 @@ func (e *DefaultEngine) SetRecommendationMode(mode string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	e.cfg.RecommendationMode = mode
-	switch mode {
-	case "familiar":
-		e.recommender = newProviderRecommender(e.db, e.provider, config.FamiliarScoringWeights())
-	case "discover":
-		e.recommender = newProviderRecommender(e.db, e.provider, config.DiscoverScoringWeights())
-	default:
-		e.cfg.RecommendationMode = "balanced"
-		e.recommender = newProviderRecommender(e.db, e.provider, config.DefaultScoringWeights())
+	if mode != "familiar" && mode != "discover" {
+		mode = "balanced"
 	}
+	e.cfg.RecommendationMode = mode
+	e.recommender = newProviderRecommender(e.db, e.provider, config.ScoringWeightsForMode(mode))
 }
 
 // GetRecommendationReason returns the scoring reason for the given track from

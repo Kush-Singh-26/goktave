@@ -1,4 +1,16 @@
 goktave
+goktave-gui
 main
 *.log
 goktave.log
+
+/build/
+/.mygo/
+mygo_windows_*.syso
+
+# Generated site output
+/public/
+/.kosh-cache/
+
+# Local design and agent artifacts
+/.taste-skill/
